@@ -2,13 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getProveedores, Proveedor, createCompra, DetalleCompra } from '@/lib/api/compras';
+import { getProveedores, Proveedor, createCompra, DetalleCompra, getCompra } from '@/lib/api/compras';
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import { useAuth } from '@/lib/AuthProvider';
+import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
 export default function NuevaCompraPage() {
     const router = useRouter();
+    const { user } = useAuth();
     const [proveedores, setProveedores] = useState<Proveedor[]>([]);
     const [locales, setLocales] = useState<Local[]>([]);
     const [productos, setProductos] = useState<Producto[]>([]);
@@ -29,6 +32,7 @@ export default function NuevaCompraPage() {
     const [selectedProducto, setSelectedProducto] = useState<number>(0);
     const [cantidad, setCantidad] = useState('');
     const [precioUnitario, setPrecioUnitario] = useState('');
+    const [compraOrigenId, setCompraOrigenId] = useState<number | null>(null);
 
     useEffect(() => {
         loadCatalogs();
@@ -76,10 +80,39 @@ export default function NuevaCompraPage() {
                 alert('Error al cargar productos');
             }
 
+            const prodsActivos = prods.filter(p => p.activo);
             setProveedores(provs.filter(p => p.activo));
             setLocales(locs.filter(l => l.activo));
-            setProductos(prods.filter(p => p.activo));
+            setProductos(prodsActivos);
             setTiposDocumento(tipos.filter(t => t.activo));
+
+            // Copiar una compra anterior (?copiar=ID): se precargan cabecera y productos
+            // para ajustar cantidades/precios; fecha queda hoy y N° de documento vacío.
+            const copiarId = Number(new URLSearchParams(window.location.search).get('copiar'));
+            if (copiarId) {
+                try {
+                    const original = await getCompra(copiarId);
+                    setCompraOrigenId(original.id);
+                    setProveedorId(original.proveedor_id);
+                    setLocalId(original.local_id);
+                    setTipoDocumentoId(original.tipo_documento_id);
+                    setNotas(original.notas || '');
+                    const idsActivos = new Set(prodsActivos.map(p => p.id));
+                    const copiados = original.detalles.filter(d => idsActivos.has(d.producto_id));
+                    setDetalles(copiados.map(d => ({
+                        producto_id: d.producto_id,
+                        cantidad: d.cantidad,
+                        precio_unitario: d.precio_unitario,
+                    })));
+                    const omitidos = original.detalles.length - copiados.length;
+                    if (omitidos > 0) {
+                        alert(`${omitidos} producto(s) de la compra original no se copiaron porque ya no están activos.`);
+                    }
+                } catch (err) {
+                    console.error('Error copiando compra:', err);
+                    alert('No se pudo cargar la compra a copiar');
+                }
+            }
         } catch (err) {
             console.error('Error general:', err);
         } finally {
@@ -117,6 +150,13 @@ export default function NuevaCompraPage() {
         setDetalles(detalles.filter((_, i) => i !== index));
     }
 
+    function actualizarDetalle(index: number, campo: 'cantidad' | 'precio_unitario', valor: string) {
+        const num = parseFloat(valor);
+        setDetalles(prev => prev.map((d, i) => i === index ? { ...d, [campo]: isNaN(num) ? 0 : num } : d));
+    }
+
+    const inputDetalleCls = 'w-28 bg-slate-700 border border-slate-600 rounded px-2 py-1 text-white text-right text-sm';
+
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
 
@@ -127,6 +167,11 @@ export default function NuevaCompraPage() {
 
         if (detalles.length === 0) {
             alert('Agregue al menos un producto');
+            return;
+        }
+
+        if (detalles.some(d => !(d.cantidad > 0) || !(d.precio_unitario > 0))) {
+            alert('Todos los productos deben tener cantidad y precio mayores a 0');
             return;
         }
 
@@ -163,6 +208,11 @@ export default function NuevaCompraPage() {
     return (
         <div className="max-w-5xl">
             <h1 className="text-2xl md:text-3xl font-bold text-white mb-6">Nueva Compra</h1>
+            {compraOrigenId && (
+                <div className="mb-6 bg-blue-900/30 border border-blue-500 text-blue-200 px-4 py-3 rounded text-sm">
+                    📋 Copiada de la compra #{compraOrigenId}. Revise fecha, N° de documento, cantidades y precios antes de guardar.
+                </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Cabecera */}
@@ -247,16 +297,12 @@ export default function NuevaCompraPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="sm:col-span-2">
                             <label className="block text-sm text-gray-300 mb-1">Producto</label>
-                            <select
-                                className="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-white"
+                            <ProductoAutocomplete
+                                productos={productos}
                                 value={selectedProducto}
-                                onChange={(e) => setSelectedProducto(Number(e.target.value))}
-                            >
-                                <option value={0}>Seleccione...</option>
-                                {productos.map(p => (
-                                    <option key={p.id} value={p.id}>{p.nombre}</option>
-                                ))}
-                            </select>
+                                accessToken={user?.access_token ?? undefined}
+                                onSelect={(id) => setSelectedProducto(id)}
+                            />
                         </div>
                         <div>
                             {(() => {
@@ -340,7 +386,12 @@ export default function NuevaCompraPage() {
                                         <tr key={idx}>
                                             <td className="px-4 py-2 text-sm text-white">{producto?.nombre}</td>
                                             <td className="px-4 py-2 text-sm text-gray-300 text-right">
-                                                {det.cantidad} {producto?.unidad_compra_descripcion || ''}
+                                                <input
+                                                    type="number" step="any" min="0"
+                                                    className={inputDetalleCls}
+                                                    value={det.cantidad || ''}
+                                                    onChange={(e) => actualizarDetalle(idx, 'cantidad', e.target.value)}
+                                                /> {producto?.unidad_compra_descripcion || ''}
                                                 {producto?.unidad_compra_descripcion && producto?.factor_conversion_compra && (
                                                     <span className="block text-xs text-green-400">
                                                         → {(det.cantidad * producto.factor_conversion_compra).toLocaleString('es-CL', { maximumFractionDigits: 3 })} {producto.unidad_medida_simbolo || 'u.'} en stock
@@ -348,7 +399,12 @@ export default function NuevaCompraPage() {
                                                 )}
                                             </td>
                                             <td className="px-4 py-2 text-sm text-gray-300 text-right font-mono">
-                                                ${det.precio_unitario.toLocaleString('es-CL')}
+                                                <input
+                                                    type="number" step="any" min="0"
+                                                    className={inputDetalleCls}
+                                                    value={det.precio_unitario || ''}
+                                                    onChange={(e) => actualizarDetalle(idx, 'precio_unitario', e.target.value)}
+                                                />
                                             </td>
                                             <td className="px-4 py-2 text-sm text-white text-right font-mono">
                                                 ${subtotal.toLocaleString('es-CL')}
@@ -395,15 +451,28 @@ export default function NuevaCompraPage() {
                                             </button>
                                         </div>
                                         <div className="text-sm text-gray-300">
-                                            Cantidad: {det.cantidad} {producto?.unidad_compra_descripcion || ''}
+                                            Cantidad:{' '}
+                                            <input
+                                                type="number" step="any" min="0"
+                                                className={inputDetalleCls}
+                                                value={det.cantidad || ''}
+                                                onChange={(e) => actualizarDetalle(idx, 'cantidad', e.target.value)}
+                                            /> {producto?.unidad_compra_descripcion || ''}
                                             {producto?.unidad_compra_descripcion && producto?.factor_conversion_compra && (
                                                 <span className="block text-xs text-green-400">
                                                     → {(det.cantidad * producto.factor_conversion_compra).toLocaleString('es-CL', { maximumFractionDigits: 3 })} {producto.unidad_medida_simbolo || 'u.'} en stock
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-gray-400">Precio unit.: <span className="font-mono text-gray-300">${det.precio_unitario.toLocaleString('es-CL')}</span></span>
+                                        <div className="flex justify-between items-center text-sm gap-2">
+                                            <span className="text-gray-400">Precio unit.:{' '}
+                                                <input
+                                                    type="number" step="any" min="0"
+                                                    className={inputDetalleCls}
+                                                    value={det.precio_unitario || ''}
+                                                    onChange={(e) => actualizarDetalle(idx, 'precio_unitario', e.target.value)}
+                                                />
+                                            </span>
                                             <span className="text-white font-mono">${subtotal.toLocaleString('es-CL')}</span>
                                         </div>
                                     </li>

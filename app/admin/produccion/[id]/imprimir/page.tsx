@@ -14,7 +14,7 @@ export default function ImprimirOrdenPage() {
     const [loading, setLoading] = useState(true);
     const [orden, setOrden] = useState<OrdenProduccion | null>(null);
     const [requisitos, setRequisitos] = useState<RequisitoInsumo[]>([]);
-    const [productosMap, setProductosMap] = useState<Record<number, string>>({});
+    const [productosMap, setProductosMap] = useState<Record<number, { nombre: string; sku: string }>>({});
     const [error, setError] = useState<string>('');
 
     useEffect(() => {
@@ -36,8 +36,8 @@ export default function ImprimirOrdenPage() {
             setOrden(found);
             setRequisitos(reqs);
 
-            const pMap: Record<number, string> = {};
-            productos.forEach(p => pMap[p.id] = p.nombre);
+            const pMap: Record<number, { nombre: string; sku: string }> = {};
+            productos.forEach(p => pMap[p.id] = { nombre: p.nombre, sku: p.sku || '' });
             setProductosMap(pMap);
 
         } catch (err: any) {
@@ -74,6 +74,7 @@ export default function ImprimirOrdenPage() {
                 <table className="w-full border-collapse border border-gray-300 text-sm">
                     <thead>
                         <tr className="bg-gray-100">
+                            <th className="border border-gray-300 p-2 text-left w-24">SKU</th>
                             <th className="border border-gray-300 p-2 text-left">Producto</th>
                             <th className="border border-gray-300 p-2 text-right">Cantidad Prog.</th>
                             <th className="border border-gray-300 p-2 text-right">Cantidad Real</th>
@@ -82,8 +83,11 @@ export default function ImprimirOrdenPage() {
                     <tbody>
                         {orden.detalles.map((det, idx) => (
                             <tr key={idx}>
+                                <td className="border border-gray-300 p-2 font-mono">
+                                    {productosMap[det.producto_id]?.sku || '—'}
+                                </td>
                                 <td className="border border-gray-300 p-2">
-                                    {productosMap[det.producto_id] || `Producto #${det.producto_id}`}
+                                    {productosMap[det.producto_id]?.nombre || `Producto #${det.producto_id}`}
                                 </td>
                                 <td className="border border-gray-300 p-2 text-right">{det.cantidad_programada}</td>
                                 <td className="border border-gray-300 p-2 text-right w-32">

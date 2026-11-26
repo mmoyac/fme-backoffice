@@ -10,12 +10,13 @@ interface TipoOT { id: number; codigo: string; nombre: string; }
 interface EstadoOT { id: number; codigo: string; nombre: string; color: string; es_final: boolean; }
 interface OtEtapa { id: number; nombre: string; orden: number; es_etapa_final: boolean; color?: string; tipo_ot: TipoOT; }
 interface Local { id: number; nombre: string; }
-interface Producto { id: number; nombre: string; }
+interface Producto { id: number; nombre: string; sku?: string; activo?: boolean; }
 interface UnidadMedida { id: number; nombre: string; abreviacion?: string; }
 interface Usuario { id: number; nombre_completo?: string; email: string; }
 
 interface OtItem {
   id: number;
+  producto_id: number;
   producto: Producto;
   unidad_medida?: UnidadMedida;
   cantidad: number;
@@ -43,6 +44,7 @@ interface OT {
   pedido_id?: number;
   cotizacion_id?: number;
   op_id?: number;
+  op_estado?: string | null;
   fecha_programada?: string;
   fecha_inicio?: string;
   fecha_cierre?: string;
@@ -67,6 +69,9 @@ const ACCION_LABELS: Record<string, string> = {
   ETAPA_AVANZADA: 'Etapa avanzada',
   CERRADA:        'OT Cerrada',
   CANCELADA:      'OT Cancelada',
+  ITEM_AGREGADO:   'Producto agregado',
+  ITEM_MODIFICADO: 'Cantidad modificada',
+  ITEM_QUITADO:    'Producto quitado',
 };
 
 export default function OTDetallePage() {
@@ -90,6 +95,15 @@ export default function OTDetallePage() {
   // Modal cerrar OT
   const [modalCerrar, setModalCerrar] = useState(false);
   const [detalleCierre, setDetalleCierre] = useState('');
+
+  // Edición de ítems (change edit-items-orden-trabajo)
+  const [editandoItemId, setEditandoItemId] = useState<number | null>(null);
+  const [cantidadEdit, setCantidadEdit] = useState('');
+  const [agregando, setAgregando] = useState(false);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [busquedaProd, setBusquedaProd] = useState('');
+  const [productoNuevo, setProductoNuevo] = useState<Producto | null>(null);
+  const [cantidadNueva, setCantidadNueva] = useState('');
 
   const headers = {
     'Content-Type': 'application/json',
@@ -185,11 +199,75 @@ export default function OTDetallePage() {
     }
   };
 
+  const llamarItems = async (method: string, path: string, body?: object) => {
+    setProcesando(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/ordenes-trabajo/${id}/items${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const detalle = Array.isArray(data.detail) ? 'Datos inválidos (la cantidad debe ser mayor que 0)' : data.detail;
+        throw new Error(detalle || 'Error al modificar los ítems');
+      }
+      setOt(data);
+      setError('');
+      return true;
+    } catch (e: any) {
+      setError(e.message);
+      return false;
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const guardarCantidad = async (item: OtItem) => {
+    const cant = Number(cantidadEdit);
+    if (!cant || cant <= 0) { setError('La cantidad debe ser mayor que 0'); return; }
+    if (cant === Number(item.cantidad)) { setEditandoItemId(null); return; }
+    if (await llamarItems('PUT', `/${item.id}`, { cantidad: cant })) setEditandoItemId(null);
+  };
+
+  const quitarItem = async (item: OtItem) => {
+    if (!confirm(`¿Quitar ${item.producto.nombre} (×${item.cantidad}) de la OT?`)) return;
+    await llamarItems('DELETE', `/${item.id}`);
+  };
+
+  const abrirAgregar = async () => {
+    setAgregando(true);
+    setProductoNuevo(null);
+    setBusquedaProd('');
+    setCantidadNueva('');
+    if (productos.length === 0) {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/productos/?limit=1000`, { headers });
+        if (res.ok) setProductos(await res.json());
+      } catch { /* el error se verá al buscar */ }
+    }
+  };
+
+  const confirmarAgregar = async () => {
+    const cant = Number(cantidadNueva);
+    if (!productoNuevo) { setError('Seleccione un producto'); return; }
+    if (!cant || cant <= 0) { setError('La cantidad debe ser mayor que 0'); return; }
+    if (await llamarItems('POST', '', { producto_id: productoNuevo.id, cantidad: cant })) setAgregando(false);
+  };
+
   if (loading) return <div className="text-center py-12 text-gray-400">Cargando...</div>;
   if (error && !ot) return <div className="bg-red-900/50 border border-red-500 text-red-100 px-4 py-3 rounded">{error}</div>;
   if (!ot) return null;
 
   const esFinal = ot.estado_ot.es_final;
+  // Ítems editables: OT no final, OP vinculada aún planificada y usuario no es rol produccion
+  const itemsEditables = !esFinal && !soloFinaliza && (!ot.op_id || ot.op_estado === 'PLANIFICADA');
+  const idsEnOt = new Set(ot.items.map(i => i.producto_id));
+  const termino = busquedaProd.trim().toLowerCase();
+  const sugerencias = termino.length < 2 ? [] : productos
+    .filter(p => p.activo !== false && !idsEnOt.has(p.id) &&
+      (p.nombre.toLowerCase().includes(termino) || (p.sku || '').toLowerCase().includes(termino)))
+    .slice(0, 8);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -381,29 +459,160 @@ export default function OTDetallePage() {
 
         {/* Ítems */}
         <div className="bg-slate-800 rounded-lg p-6">
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-slate-700 pb-2 mb-3">
-            Ítems ({ot.items.length})
-          </h2>
+          <div className="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
+            <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+              Ítems ({ot.items.length})
+            </h2>
+            {itemsEditables && !agregando && (
+              <button
+                onClick={abrirAgregar}
+                className="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1 rounded"
+              >
+                + Agregar producto
+              </button>
+            )}
+          </div>
+          {!itemsEditables && !esFinal && !soloFinaliza && ot.op_id && (
+            <p className="text-xs text-yellow-300/80 mb-2">
+              La Orden de Producción #{ot.op_id} ya no está planificada; los ítems no se pueden modificar.
+            </p>
+          )}
           {ot.items.length === 0 ? (
             <p className="text-gray-500 italic text-sm">Sin ítems</p>
           ) : (
             <div className="space-y-2">
               {ot.items.map(item => (
-                <div key={item.id} className="bg-slate-700 rounded p-3 flex items-center justify-between">
-                  <div>
+                <div key={item.id} className="bg-slate-700 rounded p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-sm font-medium text-white">{item.producto.nombre}</p>
                     {item.notas && <p className="text-xs text-gray-400">{item.notas}</p>}
                   </div>
-                  <div className="text-right">
-                    <span className="text-sm font-semibold text-white">
-                      {item.cantidad} {item.unidad_medida?.abreviacion || item.unidad_medida?.nombre || ''}
-                    </span>
-                    {item.cantidad_ejecutada != null && (
-                      <p className="text-xs text-green-400 mt-0.5">Ejec: {item.cantidad_ejecutada}</p>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {editandoItemId === item.id ? (
+                      <>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          autoFocus
+                          value={cantidadEdit}
+                          onChange={e => setCantidadEdit(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') guardarCantidad(item);
+                            if (e.key === 'Escape') setEditandoItemId(null);
+                          }}
+                          className="w-24 bg-slate-800 border border-slate-500 rounded px-2 py-1 text-sm text-white text-right"
+                        />
+                        <button
+                          onClick={() => guardarCantidad(item)}
+                          disabled={procesando}
+                          className="text-xs bg-green-700 hover:bg-green-600 text-white px-2 py-1 rounded disabled:opacity-50"
+                        >
+                          Guardar
+                        </button>
+                        <button
+                          onClick={() => setEditandoItemId(null)}
+                          className="text-xs text-gray-400 hover:text-white"
+                        >
+                          ✕
+                        </button>
+                      </>
+                    ) : (
+                      <div className="text-right">
+                        <span className="text-sm font-semibold text-white">
+                          {item.cantidad} {item.unidad_medida?.abreviacion || item.unidad_medida?.nombre || ''}
+                        </span>
+                        {item.cantidad_ejecutada != null && (
+                          <p className="text-xs text-green-400 mt-0.5">Ejec: {item.cantidad_ejecutada}</p>
+                        )}
+                      </div>
+                    )}
+                    {itemsEditables && editandoItemId !== item.id && (
+                      <>
+                        <button
+                          onClick={() => { setEditandoItemId(item.id); setCantidadEdit(String(item.cantidad)); }}
+                          disabled={procesando}
+                          title="Editar cantidad"
+                          className="text-gray-300 hover:text-white px-1 disabled:opacity-50"
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={() => quitarItem(item)}
+                          disabled={procesando || ot.items.length <= 1}
+                          title={ot.items.length <= 1 ? 'Es el único producto: si ya no se necesita, cancele la OT' : 'Quitar producto'}
+                          className="text-gray-300 hover:text-red-400 px-1 disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          🗑️
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {agregando && (
+            <div className="mt-3 bg-slate-900/50 border border-slate-600 rounded p-3 space-y-2">
+              <p className="text-xs font-semibold text-gray-300">Agregar producto</p>
+              {productoNuevo ? (
+                <div className="flex items-center justify-between bg-slate-700 rounded px-2 py-1.5 text-sm text-white">
+                  <span>{productoNuevo.sku ? `${productoNuevo.sku} · ` : ''}{productoNuevo.nombre}</span>
+                  <button onClick={() => setProductoNuevo(null)} className="text-xs text-gray-400 hover:text-white">Cambiar</button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Buscar por nombre o SKU..."
+                    value={busquedaProd}
+                    onChange={e => setBusquedaProd(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-500 rounded px-2 py-1.5 text-sm text-white"
+                  />
+                  {sugerencias.length > 0 && (
+                    <ul className="absolute z-10 mt-1 w-full bg-slate-800 border border-slate-600 rounded shadow-lg max-h-56 overflow-y-auto">
+                      {sugerencias.map(p => (
+                        <li key={p.id}>
+                          <button
+                            onClick={() => { setProductoNuevo(p); setBusquedaProd(''); }}
+                            className="w-full text-left px-2 py-1.5 text-sm text-gray-200 hover:bg-slate-700"
+                          >
+                            {p.sku && <span className="font-mono text-gray-400 mr-2">{p.sku}</span>}
+                            {p.nombre}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="Cantidad"
+                  value={cantidadNueva}
+                  onChange={e => setCantidadNueva(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') confirmarAgregar(); }}
+                  className="w-28 bg-slate-800 border border-slate-500 rounded px-2 py-1.5 text-sm text-white text-right"
+                />
+                <button
+                  onClick={confirmarAgregar}
+                  disabled={procesando}
+                  className="text-xs bg-green-700 hover:bg-green-600 text-white px-3 py-1.5 rounded disabled:opacity-50"
+                >
+                  Agregar
+                </button>
+                <button
+                  onClick={() => setAgregando(false)}
+                  className="text-xs text-gray-400 hover:text-white"
+                >
+                  Cancelar
+                </button>
+              </div>
             </div>
           )}
         </div>

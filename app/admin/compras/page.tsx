@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { getCompras, Compra, deleteCompra, recibirCompra } from '@/lib/api/compras';
 import { getProveedores, Proveedor } from '@/lib/api/compras';
@@ -8,12 +8,56 @@ import { getLocales, Local } from '@/lib/api/locales';
 import DataList, { type Columna } from '@/components/ui/DataList';
 import PageHeader from '@/components/ui/PageHeader';
 
+const inputCls = 'bg-slate-800 border border-slate-600 rounded px-3 py-2 text-white text-sm';
+
 export default function ComprasPage() {
     const [compras, setCompras] = useState<Compra[]>([]);
     const [proveedores, setProveedores] = useState<Record<number, string>>({});
     const [locales, setLocales] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // Filtros (en cliente: el listado ya trae todas las compras del tenant)
+    const [busqueda, setBusqueda] = useState('');
+    const [filtroProveedor, setFiltroProveedor] = useState('');
+    const [filtroLocal, setFiltroLocal] = useState('');
+    const [filtroEstado, setFiltroEstado] = useState('');
+    const [fechaDesde, setFechaDesde] = useState('');
+    const [fechaHasta, setFechaHasta] = useState('');
+
+    const hayFiltros = !!(busqueda || filtroProveedor || filtroLocal || filtroEstado || fechaDesde || fechaHasta);
+    const limpiarFiltros = () => {
+        setBusqueda(''); setFiltroProveedor(''); setFiltroLocal('');
+        setFiltroEstado(''); setFechaDesde(''); setFechaHasta('');
+    };
+
+    const comprasFiltradas = useMemo(() => {
+        const q = busqueda.trim().toLowerCase();
+        return compras.filter(c => {
+            const fecha = (c.fecha_compra || '').slice(0, 10);
+            if (filtroProveedor && String(c.proveedor_id) !== filtroProveedor) return false;
+            if (filtroLocal && String(c.local_id) !== filtroLocal) return false;
+            if (filtroEstado && c.estado !== filtroEstado) return false;
+            if (fechaDesde && fecha < fechaDesde) return false;
+            if (fechaHasta && fecha > fechaHasta) return false;
+            if (q) {
+                const texto = [
+                    `#${c.id}`,
+                    proveedores[c.proveedor_id],
+                    c.tipo_documento_nombre,
+                    c.numero_documento,
+                ].filter(Boolean).join(' ').toLowerCase();
+                if (!texto.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [compras, proveedores, busqueda, filtroProveedor, filtroLocal, filtroEstado, fechaDesde, fechaHasta]);
+
+    const estadosDisponibles = useMemo(
+        () => Array.from(new Set(compras.map(c => c.estado))).sort(),
+        [compras]
+    );
+    const totalFiltrado = comprasFiltradas.reduce((s, c) => s + (c.monto_total || 0), 0);
 
     useEffect(() => {
         loadData();
@@ -101,6 +145,13 @@ export default function ComprasPage() {
             >
                 👁️ Ver
             </Link>
+            <Link
+                href={`/admin/compras/nuevo?copiar=${compra.id}`}
+                className="text-cyan-400 hover:text-cyan-300 font-medium text-sm transition-colors whitespace-nowrap"
+                title="Crear una nueva compra a partir de esta"
+            >
+                📋 Copiar
+            </Link>
             {compra.estado === 'PENDIENTE' && (
                 <>
                     <button
@@ -164,13 +215,57 @@ export default function ComprasPage() {
                         </Link>
                     </>
                 }
+                filtros={
+                    <>
+                        <input
+                            type="text"
+                            placeholder="Buscar por N°, proveedor o documento..."
+                            className={`${inputCls} w-full sm:w-72`}
+                            value={busqueda}
+                            onChange={e => setBusqueda(e.target.value)}
+                        />
+                        <select className={inputCls} value={filtroProveedor} onChange={e => setFiltroProveedor(e.target.value)}>
+                            <option value="">Todos los proveedores</option>
+                            {Object.entries(proveedores)
+                                .sort((a, b) => a[1].localeCompare(b[1]))
+                                .map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+                        </select>
+                        <select className={inputCls} value={filtroLocal} onChange={e => setFiltroLocal(e.target.value)}>
+                            <option value="">Todos los locales</option>
+                            {Object.entries(locales)
+                                .sort((a, b) => a[1].localeCompare(b[1]))
+                                .map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+                        </select>
+                        <select className={inputCls} value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)}>
+                            <option value="">Todos los estados</option>
+                            {estadosDisponibles.map(e => <option key={e} value={e}>{e}</option>)}
+                        </select>
+                        <label className="flex items-center gap-2 text-sm text-gray-400">
+                            Desde
+                            <input type="date" className={`${inputCls} flex-1`} value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-gray-400">
+                            Hasta
+                            <input type="date" className={`${inputCls} flex-1`} value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
+                        </label>
+                        {hayFiltros && (
+                            <button onClick={limpiarFiltros} className="text-sm text-gray-300 hover:text-white underline">
+                                Limpiar filtros
+                            </button>
+                        )}
+                    </>
+                }
             />
 
+            <div className="mb-3 text-sm text-gray-400">
+                {comprasFiltradas.length} de {compras.length} compras · Total: <span className="text-white font-mono">${totalFiltrado.toLocaleString('es-CL')}</span>
+            </div>
+
             <DataList
-                items={compras}
+                items={comprasFiltradas}
                 getKey={(c) => c.id}
                 columns={columnas}
-                empty="No hay compras registradas."
+                empty={hayFiltros ? 'No hay compras que coincidan con los filtros.' : 'No hay compras registradas.'}
                 card={(c) => (
                     <div className="space-y-2">
                         <div className="flex items-start justify-between gap-3">

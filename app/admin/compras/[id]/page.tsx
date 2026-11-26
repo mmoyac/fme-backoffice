@@ -6,9 +6,12 @@ import { getProveedores, Proveedor, updateCompra, getCompra, DetalleCompra } fro
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import { useAuth } from '@/lib/AuthProvider';
+import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
 export default function EditarCompraPage({ params }: { params: { id: string } }) {
     const router = useRouter();
+    const { user } = useAuth();
     const id = Number(params.id);
 
     const [proveedores, setProveedores] = useState<Proveedor[]>([]);
@@ -258,16 +261,12 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="sm:col-span-2">
                             <label className="block text-sm text-gray-300 mb-1">Producto</label>
-                            <select
-                                className="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-white"
+                            <ProductoAutocomplete
+                                productos={productos}
                                 value={selectedProducto}
-                                onChange={(e) => setSelectedProducto(Number(e.target.value))}
-                            >
-                                <option value={0}>Seleccione...</option>
-                                {productos.map(p => (
-                                    <option key={p.id} value={p.id}>{p.nombre}</option>
-                                ))}
-                            </select>
+                                accessToken={user?.access_token ?? undefined}
+                                onSelect={(id) => setSelectedProducto(id)}
+                            />
                         </div>
                         <div>
                             <label className="block text-sm text-gray-300 mb-1">Cantidad</label>
