@@ -281,7 +281,7 @@ export function EtapaFinalizacion({
       })),
       subtotal: totalCarrito,
       total: totalCarrito,
-      medio_pago: medioPagoSeleccionado?.nombre || 'Efectivo',
+      medio_pago: medioPagoSeleccionado?.nombre || '',
       vendedor: usuarioActual?.nombre_completo || 'Sistema POS',
       puntos_ganados: puntosEstimados?.total_puntos || 0
     };
@@ -809,7 +809,7 @@ export function EtapaFinalizacion({
                 <div className="border-t border-dashed border-gray-400 my-2"></div>
                 
                 <div>
-                  <div>Forma de Pago: {mediosPago.find(mp => mp.id === medioPagoId)?.nombre || 'Efectivo'}</div>
+                  <div>Forma de Pago: {mediosPago.find(mp => mp.id === medioPagoId)?.nombre || '-'}</div>
                   {puntosEstimados && puntosEstimados.total_puntos > 0 && (
                     <div className="font-bold">🎁 Puntos Ganados: {puntosEstimados.total_puntos}</div>
                   )}

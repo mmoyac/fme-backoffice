@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { getLocales, createLocal, updateLocal, deleteLocal, type Local, type LocalCreate } from "@/lib/api/locales";
+import MediosPagoLocalCampo, { mediosPagoLocalInvalido } from "@/components/locales/MediosPagoLocalCampo";
 
 export default function LocalesList() {
     const [locales, setLocales] = useState<Local[]>([]);
@@ -37,6 +38,7 @@ export default function LocalesList() {
             direccion: '',
             activo: true,
             es_local_fabricacion: false,
+            medios_pago_ids: null,
         });
         setModalOpen(true);
     }
@@ -48,12 +50,17 @@ export default function LocalesList() {
             direccion: local.direccion || '',
             activo: local.activo,
             es_local_fabricacion: local.es_local_fabricacion ?? false,
+            medios_pago_ids: local.medios_pago_ids ?? null,
         });
         setModalOpen(true);
     }
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
+        if (mediosPagoLocalInvalido(formData.medios_pago_ids)) {
+            alert('Marca al menos un medio de pago o elige "Todos".');
+            return;
+        }
         try {
             if (editingId) {
                 await updateLocal(editingId, formData);
@@ -202,6 +209,10 @@ export default function LocalesList() {
                                     <span className="ml-1 text-xs text-gray-500">(stock para OT y cotizaciones)</span>
                                 </label>
                             </div>
+                            <MediosPagoLocalCampo
+                                value={formData.medios_pago_ids}
+                                onChange={(v) => setFormData({ ...formData, medios_pago_ids: v })}
+                            />
                             <div className="flex justify-end gap-3 mt-6">
                                 <button
                                     type="button"

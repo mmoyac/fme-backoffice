@@ -1,21 +1,79 @@
 // Componente para la etapa de revisión del carrito
-import { XMarkIcon, PencilIcon, ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import { useEffect, useRef, useState } from 'react';
+import { XMarkIcon, PencilIcon, ArrowLeftIcon, ArrowRightIcon, PlusIcon, MinusIcon, CheckIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
+import { calcularPrecioPorVolumen } from '@/lib/pos/precios';
 
 interface EtapaCarritoProps {
   carrito: any[];
   eliminarDelCarrito: (itemId: string) => void;
+  actualizarCantidadItem: (itemId: string, cantidad: number) => void;
   totalCarrito: number;
   onAnterior: () => void;
   onSiguiente: () => void;
+  unidadesMedida?: any[];
 }
 
 export function EtapaCarrito({
   carrito,
   eliminarDelCarrito,
+  actualizarCantidadItem,
   totalCarrito,
   onAnterior,
-  onSiguiente
+  onSiguiente,
+  unidadesMedida = []
 }: EtapaCarritoProps) {
+  // Edición de cantidad: una línea a la vez, sin llamar a la API
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [cantidadEdit, setCantidadEdit] = useState('');
+  const inputEditRef = useRef<HTMLInputElement>(null);
+
+  const itemEditando = carrito.find(i => i.id === editandoId) || null;
+  const esPeso = (item: any) => item?.tipo_venta_codigo === 'PESO_SUELTO';
+  const stockItem = (item: any): number => item?.stock_disponible ?? Infinity;
+  const paso = (item: any) => (esPeso(item) ? 0.1 : 1);
+  const redondear = (item: any, v: number) => (esPeso(item) ? Math.round(v * 1000) / 1000 : Math.round(v));
+  const cantidadValida = (item: any) => {
+    const v = parseFloat(cantidadEdit);
+    return Number.isFinite(v) && redondear(item, v) > 0;
+  };
+
+  useEffect(() => {
+    if (editandoId) inputEditRef.current?.select();
+  }, [editandoId]);
+
+  const iniciarEdicion = (item: any) => {
+    setEditandoId(item.id);
+    setCantidadEdit(String(item.cantidad));
+  };
+  const cancelarEdicion = () => {
+    setEditandoId(null);
+    setCantidadEdit('');
+  };
+  const guardarEdicion = () => {
+    if (!itemEditando || !cantidadValida(itemEditando)) return;
+    actualizarCantidadItem(itemEditando.id, redondear(itemEditando, parseFloat(cantidadEdit)));
+    cancelarEdicion();
+  };
+  const ajustar = (item: any, delta: number) => {
+    const actual = parseFloat(cantidadEdit) || 0;
+    const nuevo = redondear(item, Math.min(Math.max(0, actual + delta), stockItem(item)));
+    setCantidadEdit(String(nuevo));
+  };
+  const escribir = (item: any, texto: string) => {
+    if (texto === '') { setCantidadEdit(''); return; }
+    const v = parseFloat(texto);
+    if (!Number.isFinite(v)) return;
+    setCantidadEdit(v > stockItem(item) ? String(stockItem(item)) : texto);
+  };
+  // Vista previa del precio por volumen para la cantidad en edición
+  const preview = (item: any) => {
+    const v = parseFloat(cantidadEdit);
+    if (!Number.isFinite(v) || v <= 0) return null;
+    const cant = redondear(item, v);
+    const calc = calcularPrecioPorVolumen(item.precios, cant, unidadesMedida);
+    const pu = calc ? calc.precioUnitario : item.precio_unitario;
+    return { precioUnitario: pu, subtotal: Math.round(cant * pu) };
+  };
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -37,6 +95,58 @@ export function EtapaCarrito({
                     <h3 className="font-medium text-white mb-1">{item.nombre}</h3>
                     <p className="text-sm text-slate-400 mb-2">SKU: {item.sku}</p>
                     
+                    {editandoId === item.id ? (
+                      <div
+                        className="flex flex-wrap items-center gap-2"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); guardarEdicion(); }
+                          if (e.key === 'Escape') { e.preventDefault(); cancelarEdicion(); }
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => ajustar(item, -paso(item))}
+                          disabled={(parseFloat(cantidadEdit) || 0) <= paso(item)}
+                          className="w-9 h-9 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white rounded-lg flex items-center justify-center"
+                          title="Restar"
+                        >
+                          <MinusIcon className="w-4 h-4" />
+                        </button>
+                        <input
+                          ref={inputEditRef}
+                          type="number"
+                          value={cantidadEdit}
+                          onChange={(e) => escribir(item, e.target.value)}
+                          min="0"
+                          step={esPeso(item) ? '0.1' : '1'}
+                          className="w-24 text-center font-bold p-2 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-teal-500 text-white"
+                          aria-label="Nueva cantidad"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => ajustar(item, paso(item))}
+                          disabled={(parseFloat(cantidadEdit) || 0) + paso(item) > stockItem(item)}
+                          className="w-9 h-9 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg flex items-center justify-center"
+                          title="Sumar"
+                        >
+                          <PlusIcon className="w-4 h-4" />
+                        </button>
+                        <span className="text-xs text-slate-400">
+                          {esPeso(item) ? 'kg' : 'unid.'}
+                          {Number.isFinite(stockItem(item)) && ` · stock ${stockItem(item)}`}
+                        </span>
+                        {(() => {
+                          const pv = preview(item);
+                          return pv ? (
+                            <span className="text-xs text-slate-300 w-full">
+                              ${pv.precioUnitario.toLocaleString()} c/u → <span className="font-semibold text-teal-400">${pv.subtotal.toLocaleString()}</span>
+                            </span>
+                          ) : (
+                            <span className="text-xs text-red-400 w-full">La cantidad debe ser mayor que 0 (para quitarlo usa ✕)</span>
+                          );
+                        })()}
+                      </div>
+                    ) : (
                     <div className="flex items-center space-x-4 text-sm">
                       <span className="text-slate-300">
                         {item.tipo_venta_codigo === 'PESO_SUELTO' ? 'Peso:' : 'Cantidad:'} 
@@ -49,6 +159,7 @@ export function EtapaCarrito({
                         Precio: <span className="font-medium">${item.precio_unitario.toLocaleString()}</span>
                       </span>
                     </div>
+                    )}
                   </div>
                   
                   {/* Subtotal y acciones */}
@@ -61,19 +172,37 @@ export function EtapaCarrito({
                     
                     {/* Botones de acción */}
                     <div className="flex items-center space-x-2">
+                      {editandoId === item.id ? (
+                        <>
+                          <button
+                            onClick={guardarEdicion}
+                            disabled={!cantidadValida(item)}
+                            className="p-2 text-teal-400 hover:text-teal-300 hover:bg-teal-900/20 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors"
+                            title="Guardar (Enter)"
+                          >
+                            <CheckIcon className="w-5 h-5" />
+                          </button>
+                          <button
+                            onClick={cancelarEdicion}
+                            className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-lg transition-colors"
+                            title="Cancelar (Esc)"
+                          >
+                            <ArrowUturnLeftIcon className="w-5 h-5" />
+                          </button>
+                        </>
+                      ) : (
                       <button
-                        onClick={() => {
-                          // TODO: Implementar edición de cantidad
-                          console.log('Editar item:', item.id);
-                        }}
-                        className="p-2 text-slate-500 hover:text-slate-300 hover:bg-slate-700 rounded-lg transition-colors"
-                        title="Editar cantidad"
+                        onClick={() => iniciarEdicion(item)}
+                        disabled={editandoId !== null}
+                        className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors"
+                        title="Modificar cantidad"
                       >
                         <PencilIcon className="w-5 h-5" />
                       </button>
+                      )}
                       
                       <button
-                        onClick={() => eliminarDelCarrito(item.id)}
+                        onClick={() => { if (editandoId === item.id) cancelarEdicion(); eliminarDelCarrito(item.id); }}
                         className="p-2 text-red-400 hover:text-red-300 hover:bg-red-900/20 rounded-lg transition-colors"
                         title="Eliminar producto"
                       >
@@ -130,7 +259,8 @@ export function EtapaCarrito({
             
             <button
               onClick={onSiguiente}
-              disabled={carrito.length === 0}
+              disabled={carrito.length === 0 || editandoId !== null}
+              title={editandoId !== null ? 'Guarda o cancela la edición antes de continuar' : undefined}
               className="w-full bg-teal-600 hover:bg-teal-700 disabled:bg-slate-600 disabled:cursor-not-allowed text-white font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-center space-x-2"
             >
               <span>Finalizar Pedido</span>

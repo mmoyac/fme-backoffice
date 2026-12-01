@@ -1,8 +1,10 @@
 // Componentes de las etapas del POS
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { PlusIcon, MinusIcon, XMarkIcon, ShoppingCartIcon } from '@heroicons/react/24/outline';
 import { getPrecioProductoLocal } from '@/lib/api/precios';
+import { calcularPrecioPorVolumen } from '@/lib/pos/precios';
+import { AvisoProductoPendiente } from './AvisoProductoPendiente';
 
 // ============= ETAPA 1: SELECCIÓN DE PRODUCTOS =============
 
@@ -12,7 +14,7 @@ interface EtapaProductosProps {
   setProductoSeleccionado: (producto: any) => void;
   cantidadInput: string;
   setCantidadInput: (cantidad: string) => void;
-  agregarAlCarrito: () => void;
+  agregarAlCarrito: () => Promise<boolean>;
   carrito: any[];
   onSiguiente: () => void;
   localId: number | null;
@@ -40,12 +42,132 @@ export function EtapaProductos({
   const [preciosProducto, setPreciosProducto] = useState<any[]>([]);
   const [loadingPrecios, setLoadingPrecios] = useState(false);
   
-  // Escáner de código de barras
+  // ---- Selección de producto, foco y escáner (improve-pos-usabilidad) ----
   const [scanFeedback, setScanFeedback] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const scanBufferRef = useRef('');
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Valor del campo de peso antes de que la pistola escribiera en él
+  const valorAntesDeEscaneoRef = useRef<string | null>(null);
 
-  const procesarCodigoBarra = useCallback((codigo: string) => {
+  const botonMasRef = useRef<HTMLButtonElement>(null);
+  const botonAgregarRef = useRef<HTMLButtonElement>(null);
+  const inputPesoRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tarjetasRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const [focoToken, setFocoToken] = useState(0);
+
+  // Acción que quedó en espera porque hay un producto pendiente sin agregar
+  const [accionPendiente, setAccionPendiente] = useState<
+    { tipo: 'producto'; producto: any; origen: 'click' | 'scan' } | { tipo: 'siguiente' } | null
+  >(null);
+  const [procesandoAviso, setProcesandoAviso] = useState(false);
+
+  const esPesoSuelto = (p: any) => p?.tipo_venta_codigo === 'PESO_SUELTO';
+  const stockDe = (p: any): number => p?.stock_local ?? p?.stock_total ?? Infinity;
+  const hayPendiente = !!productoSeleccionado && (parseFloat(cantidadInput) || 0) > 0;
+
+  const mostrarFeedback = (tipo: 'ok' | 'error', texto: string) => {
+    setScanFeedback({ tipo, texto });
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => setScanFeedback(null), 2000);
+  };
+
+  const pedirFoco = () => setFocoToken(t => t + 1);
+
+  const llevarTarjetaALaVista = (productoId: number) => {
+    const el = tarjetasRef.current.get(productoId);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  };
+
+  const aplicarSeleccion = (producto: any, origen: 'click' | 'scan') => {
+    setProductoSeleccionado(producto);
+    // La cantidad nunca se hereda del producto anterior
+    setCantidadInput(esPesoSuelto(producto) ? '' : (stockDe(producto) >= 1 ? '1' : '0'));
+    if (origen === 'scan') {
+      setBusqueda('');
+      llevarTarjetaALaVista(producto.id);
+    }
+    pedirFoco();
+  };
+
+  const seleccionarProducto = (producto: any, origen: 'click' | 'scan') => {
+    if (accionPendiente) return;
+
+    // Mismo producto: volver a escanearlo o a hacer clic en su tarjeta suma 1 (unitarios)
+    if (productoSeleccionado?.id === producto.id) {
+      if (!esPesoSuelto(producto)) {
+        const actual = parseFloat(cantidadInput) || 0;
+        const stock = stockDe(producto);
+        if (actual + 1 > stock) {
+          mostrarFeedback('error', `Stock máximo alcanzado (${stock}) para ${producto.nombre}`);
+        } else {
+          setCantidadInput(String(actual + 1));
+          mostrarFeedback('ok', `✓ ${producto.nombre} × ${actual + 1}`);
+        }
+      }
+      pedirFoco();
+      return;
+    }
+
+    if (hayPendiente) {
+      setAccionPendiente({ tipo: 'producto', producto, origen });
+      return;
+    }
+    aplicarSeleccion(producto, origen);
+    if (origen === 'scan') mostrarFeedback('ok', `✓ ${producto.nombre}`);
+  };
+
+  const irAlCarrito = () => {
+    if (hayPendiente) {
+      setAccionPendiente({ tipo: 'siguiente' });
+      return;
+    }
+    onSiguiente();
+  };
+
+  const continuarAccion = (accion: NonNullable<typeof accionPendiente>) => {
+    if (accion.tipo === 'producto') {
+      aplicarSeleccion(accion.producto, accion.origen);
+    } else {
+      onSiguiente();
+    }
+  };
+
+  const avisoAgregar = async () => {
+    if (!accionPendiente || procesandoAviso) return;
+    const accion = accionPendiente;
+    setProcesandoAviso(true);
+    const ok = await agregarAlCarrito();
+    setProcesandoAviso(false);
+    setAccionPendiente(null);
+    if (ok) {
+      continuarAccion(accion);
+    } else {
+      pedirFoco();
+    }
+  };
+
+  const avisoDescartar = () => {
+    if (!accionPendiente || procesandoAviso) return;
+    const accion = accionPendiente;
+    setAccionPendiente(null);
+    setProductoSeleccionado(null);
+    setCantidadInput('');
+    continuarAccion(accion);
+  };
+
+  const avisoCancelar = () => {
+    if (procesandoAviso) return;
+    setAccionPendiente(null);
+    pedirFoco();
+  };
+
+  const procesarCodigoBarra = (codigo: string) => {
     const trimmed = codigo.trim();
     if (!trimmed) return;
     // Buscar por codigo_barra primero, luego por SKU
@@ -53,43 +175,81 @@ export function EtapaProductos({
       p => p.codigo_barra === trimmed || p.sku === trimmed
     );
     if (encontrado) {
-      setProductoSeleccionado(encontrado);
-      setBusqueda('');
-      setScanFeedback({ tipo: 'ok', texto: `✓ ${encontrado.nombre}` });
+      seleccionarProducto(encontrado, 'scan');
     } else {
-      setScanFeedback({ tipo: 'error', texto: `Sin resultado: "${trimmed}"` });
+      mostrarFeedback('error', `Sin resultado: "${trimmed}"`);
     }
-    setTimeout(() => setScanFeedback(null), 2000);
-  }, [productos, setProductoSeleccionado]);
+  };
+
+  // El listener global se registra una vez; lee siempre la versión más reciente
+  const procesarCodigoBarraRef = useRef(procesarCodigoBarra);
+  procesarCodigoBarraRef.current = procesarCodigoBarra;
+  const estadoEscanerRef = useRef({ avisoAbierto: false, cantidadInput });
+  estadoEscanerRef.current = { avisoAbierto: !!accionPendiente, cantidadInput };
 
   useEffect(() => {
+    const LARGO_MINIMO_CODIGO = 3;
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignorar si el foco está en un input/textarea distinto al escáner
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const el = e.target as HTMLElement;
+      const tag = el?.tagName;
+      // Inputs normales (búsqueda, selects...) escriben libremente.
+      // El campo de peso (data-escaneo="permitir") sí escucha la pistola.
+      const permiteEscaneo = el?.dataset?.escaneo === 'permitir';
+      if ((tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && !permiteEscaneo) return;
 
       if (e.key === 'Enter') {
-        if (scanBufferRef.current.length > 0) {
-          procesarCodigoBarra(scanBufferRef.current);
-          scanBufferRef.current = '';
+        const codigo = scanBufferRef.current;
+        scanBufferRef.current = '';
+        if (codigo.length < LARGO_MINIMO_CODIGO) {
+          valorAntesDeEscaneoRef.current = null;
+          return; // Enter manual: comportamiento normal (ej. clic en +)
         }
+        // Es una lectura de la pistola: que su Enter no active el botón enfocado
+        e.preventDefault();
+        e.stopPropagation();
+        if (permiteEscaneo && valorAntesDeEscaneoRef.current !== null) {
+          setCantidadInput(valorAntesDeEscaneoRef.current);
+        }
+        valorAntesDeEscaneoRef.current = null;
+        if (estadoEscanerRef.current.avisoAbierto) return; // con el aviso abierto se ignora
+        procesarCodigoBarraRef.current(codigo);
         return;
       }
       if (e.key.length === 1) {
+        if (scanBufferRef.current === '') {
+          valorAntesDeEscaneoRef.current = estadoEscanerRef.current.cantidadInput;
+        }
         scanBufferRef.current += e.key;
         if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
         // Si no llega Enter en 100ms, limpiar buffer (tecleo manual)
         scanTimerRef.current = setTimeout(() => {
           scanBufferRef.current = '';
+          valorAntesDeEscaneoRef.current = null;
         }, 100);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    // Fase de captura: corre antes de que el Enter "clickee" el botón enfocado
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
       if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     };
-  }, [procesarCodigoBarra]);
+  }, [setCantidadInput]);
+
+  // Foco tras seleccionar / re-escanear: + (unitarios) o campo de peso
+  useEffect(() => {
+    if (focoToken === 0 || !productoSeleccionado || accionPendiente) return;
+    const esPantallaAncha = window.matchMedia('(min-width: 1024px)').matches;
+    if (!esPantallaAncha) {
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    const destino = esPesoSuelto(productoSeleccionado)
+      ? inputPesoRef.current
+      : (botonMasRef.current && !botonMasRef.current.disabled ? botonMasRef.current : botonAgregarRef.current);
+    destino?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focoToken]);
   
   // Cargar precios cuando se selecciona un producto
   useEffect(() => {
@@ -129,38 +289,11 @@ export function EtapaProductos({
   
   // Calcular precio y subtotal según cantidad
   const calcularPrecioYSubtotal = (cantidad: number) => {
-    if (!preciosProducto || preciosProducto.length === 0 || cantidad <= 0) {
+    const calc = cantidad > 0 ? calcularPrecioPorVolumen(preciosProducto, cantidad, unidadesMedida) : null;
+    if (!calc) {
       return { precioUnitario: productoSeleccionado?.precio_local || 0, subtotal: 0, nombreUnidad: 'unidad', factor: 1 };
     }
-
-    // Ordenar precios por factor (mayor a menor)
-    const preciosOrdenados = [...preciosProducto].sort((a, b) => {
-      const factorA = getFactorUnidad(a.unidad_medida_id);
-      const factorB = getFactorUnidad(b.unidad_medida_id);
-      return factorB - factorA;
-    });
-
-    // Buscar el mejor precio para esta cantidad
-    for (const precio of preciosOrdenados) {
-      const factor = getFactorUnidad(precio.unidad_medida_id);
-      if (cantidad >= factor) {
-        const nombreUnidad = getNombreUnidad(precio.unidad_medida_id);
-        // El monto_precio es el precio UNITARIO para este tier
-        const precioUnitario = precio.monto_precio;
-        const subtotal = Math.round(cantidad * precioUnitario);
-        return { precioUnitario, factor, subtotal, nombreUnidad };
-      }
-    }
-
-    // Si no aplica ningún precio por volumen, usar el unitario
-    const precioUnitario = preciosOrdenados[preciosOrdenados.length - 1];
-    const factor = getFactorUnidad(precioUnitario.unidad_medida_id);
-    return {
-      precioUnitario: precioUnitario.monto_precio,
-      factor,
-      subtotal: Math.round(cantidad * precioUnitario.monto_precio),
-      nombreUnidad: getNombreUnidad(precioUnitario.unidad_medida_id)
-    };
+    return calc;
   };
   
   // Obtener categorías únicas
@@ -184,6 +317,10 @@ export function EtapaProductos({
     const stockDisponible = productoSeleccionado?.stock_local ?? productoSeleccionado?.stock_total ?? Infinity;
     if (actual + incremento > stockDisponible) return;
     setCantidadInput((actual + incremento).toString());
+    // Al llegar al stock el + se deshabilita: pasar el foco a "Agregar al carrito"
+    if (actual + 2 * incremento > stockDisponible) {
+      setTimeout(() => botonAgregarRef.current?.focus({ preventScroll: true }), 0);
+    }
   };
   
   const decrementarCantidad = () => {
@@ -257,7 +394,12 @@ export function EtapaProductos({
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">{productosFiltrados.map(producto => (
             <div
               key={producto.id}
-              onClick={() => setProductoSeleccionado(producto)}
+              ref={(el) => {
+                if (el) tarjetasRef.current.set(producto.id, el);
+                else tarjetasRef.current.delete(producto.id);
+              }}
+              data-producto-id={producto.id}
+              onClick={() => seleccionarProducto(producto, 'click')}
               className={`bg-slate-800 rounded-lg shadow-sm border-2 cursor-pointer transition-all transform hover:scale-105 ${
                 productoSeleccionado?.id === producto.id
                   ? 'border-teal-500 bg-teal-900/20'
@@ -332,8 +474,11 @@ export function EtapaProductos({
         )}
       </div>
       
-      {/* Panel derecho: Producto seleccionado y cantidad */}
-      <div className="space-y-4">
+      {/* Panel derecho: Producto seleccionado y cantidad (fijo en pantallas anchas) */}
+      <div
+        ref={panelRef}
+        className="space-y-4 lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+      >
         {/* Producto seleccionado */}
         {productoSeleccionado && (
           <div className="bg-slate-800 rounded-lg shadow-sm p-4">
@@ -423,6 +568,10 @@ export function EtapaProductos({
                   </button>
                   
                   <input
+                    ref={inputPesoRef}
+                    data-escaneo="permitir"
+                    data-pos-foco="cantidad"
+                    aria-label="Cantidad"
                     type="number"
                     value={cantidadInput}
                     onChange={(e) => {
@@ -437,6 +586,9 @@ export function EtapaProductos({
                   />
                   
                   <button
+                    ref={botonMasRef}
+                    data-pos-foco="mas"
+                    aria-label="Sumar uno"
                     onClick={incrementarCantidad}
                     disabled={(parseFloat(cantidadInput) || 0) >= (productoSeleccionado.stock_local ?? productoSeleccionado.stock_total ?? Infinity)}
                     className="w-10 h-10 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg flex items-center justify-center"
@@ -479,7 +631,9 @@ export function EtapaProductos({
               
               {/* Botón agregar al carrito */}
               <button
-                onClick={agregarAlCarrito}
+                ref={botonAgregarRef}
+                data-pos-foco="agregar"
+                onClick={() => { agregarAlCarrito(); }}
                 disabled={!cajaAbierta || !cantidadInput || parseFloat(cantidadInput) <= 0}
                 className="w-full bg-teal-600 hover:bg-teal-700 disabled:bg-slate-600 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-center space-x-2"
                 title={!cajaAbierta ? 'Caja no abierta - No se pueden crear pedidos' : ''}
@@ -536,7 +690,7 @@ export function EtapaProductos({
               
               {/* Botón siguiente */}
               <button
-                onClick={onSiguiente}
+                onClick={irAlCarrito}
                 className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors"
               >
                 Ver Carrito Completo →
@@ -551,6 +705,20 @@ export function EtapaProductos({
           )}
         </div>
       </div>
+
+      {accionPendiente && productoSeleccionado && (
+        <AvisoProductoPendiente
+          nombre={productoSeleccionado.nombre}
+          cantidad={cantidadInput}
+          esPeso={esPesoSuelto(productoSeleccionado)}
+          destino={accionPendiente.tipo === 'producto' ? accionPendiente.producto.nombre : null}
+          puedeAgregar={cajaAbierta}
+          procesando={procesandoAviso}
+          onAgregar={avisoAgregar}
+          onDescartar={avisoDescartar}
+          onCancelar={avisoCancelar}
+        />
+      )}
     </div>
   );
 }

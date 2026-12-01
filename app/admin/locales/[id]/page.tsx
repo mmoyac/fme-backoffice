@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, FormEvent } from 'react';
 import { getLocal, updateLocal, type Local, type LocalUpdate } from '@/lib/api/locales';
+import MediosPagoLocalCampo, { mediosPagoLocalInvalido } from '@/components/locales/MediosPagoLocalCampo';
 import { useRouter } from 'next/navigation';
 
 interface DireccionSugerencia {
@@ -87,7 +88,8 @@ export default function EditarLocalPage({ params }: { params: { id: string } }) 
       setFormData({
         nombre: data.nombre,
         direccion: data.direccion,
-        activo: data.activo
+        activo: data.activo,
+        medios_pago_ids: data.medios_pago_ids ?? null,
       });
     } catch (err) {
       alert('Error al cargar local');
@@ -99,6 +101,10 @@ export default function EditarLocalPage({ params }: { params: { id: string } }) 
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (mediosPagoLocalInvalido(formData.medios_pago_ids)) {
+      alert('Marca al menos un medio de pago o elige "Todos".');
+      return;
+    }
     setSaving(true);
 
     try {
@@ -204,6 +210,11 @@ export default function EditarLocalPage({ params }: { params: { id: string } }) 
             <span className="ml-2 text-xs text-gray-500">(usado para chequeo de stock y generación de OT desde cotizaciones)</span>
           </label>
         </div>
+
+        <MediosPagoLocalCampo
+          value={formData.medios_pago_ids}
+          onChange={(v) => setFormData({ ...formData, medios_pago_ids: v })}
+        />
 
         <div className="flex gap-3 pt-4">
           <button

@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getProductos, type Producto } from '@/lib/api/productos';
 import { getClientes, type Cliente } from '@/lib/api/clientes';
-import { getLocales, type Local } from '@/lib/api/locales';
+import { getLocales, getMediosPagoLocal, type Local } from '@/lib/api/locales';
 import { getMediosPago, type MedioPago } from '@/lib/api/maestras';
 import { getUnidadesMedida, type UnidadMedida } from '@/lib/api/maestras';
 import { crearPedido, type PedidoCreate, type ItemPedidoCreate } from '@/lib/api/pedidos';
 import { getPrecioProductoLocal } from '@/lib/api/precios';
+import { calcularPrecioPorVolumen } from '@/lib/pos/precios';
 import { estimarPuntosPorItems, type ItemParaPuntos } from '@/lib/api/puntos';
 import { AuthService } from '@/lib/auth';
 import { CheckCircleIcon, XMarkIcon, PlusIcon, MinusIcon } from '@heroicons/react/24/outline';
@@ -79,6 +80,8 @@ interface ItemCarrito {
   precio_unitario: number;
   subtotal: number;
   peso_bruto: number | null; // kg por unidad — requerido para pedidos con delivery
+  precios?: any[]; // tramos de precio por volumen usados al agregar (edición sin API)
+  stock_disponible?: number | null; // stock del local al agregar (tope de edición)
 }
 
 interface ClienteFormulario {
@@ -321,6 +324,22 @@ export default function POSPedidoPage() {
     }
   }, [localId]);
 
+  // Medios de pago que acepta el local (add-medios-pago-por-local). Si el medio elegido
+  // ya no se acepta en el nuevo local, se limpia la selección.
+  useEffect(() => {
+    if (!localId) return;
+    let cancelado = false;
+    getMediosPagoLocal(localId)
+      .then(medios => {
+        if (cancelado) return;
+        setMediosPago(medios);
+        setMedioPagoId(prev => (prev != null && !medios.some((m: any) => m.id === prev) ? null : prev));
+      })
+      // Sin respuesta se mantiene la lista general; el backend igual valida el medio al vender
+      .catch(err => console.error('Error cargando medios de pago del local:', err));
+    return () => { cancelado = true; };
+  }, [localId]);
+
   // Cargar productos específicos del local
   const cargarProductosLocal = async (localIdParam: number) => {
     setLoadingProductos(true);
@@ -337,148 +356,101 @@ export default function POSPedidoPage() {
     }
   };
 
-  // Función para calcular el precio correcto según la cantidad
-  const calcularPrecioSegunCantidad = (precios: any[], cantidad: number) => {
-    if (!precios || precios.length === 0) return null;
-    
-    // Ordenar precios por factor de conversión (mayor a menor)
-    const preciosOrdenados = [...precios].sort((a, b) => {
-      const factorA = getFactorUnidad(a.unidad_medida_id);
-      const factorB = getFactorUnidad(b.unidad_medida_id);
-      return factorB - factorA; // Mayor factor primero (docena > media docena > unitario)
-    });
-    
-    // Buscar el precio más conveniente según la cantidad
-    for (const precio of preciosOrdenados) {
-      const factor = getFactorUnidad(precio.unidad_medida_id);
-      if (cantidad >= factor) {
-        // Este precio aplica - el monto_precio es el precio UNITARIO para este tier
-        return {
-          precio: precio.monto_precio, // Precio unitario
-          unidad_medida_id: precio.unidad_medida_id,
-          factor: factor,
-          precio_total_unidad: precio.monto_precio
-        };
-      }
-    }
-    
-    // Si no hay precio que aplique, usar el de menor factor (unitario)
-    const precioUnitario = preciosOrdenados[preciosOrdenados.length - 1];
-    const factor = getFactorUnidad(precioUnitario.unidad_medida_id);
-    return {
-      precio: precioUnitario.monto_precio, // Precio unitario
-      unidad_medida_id: precioUnitario.unidad_medida_id,
-      factor: factor,
-      precio_total_unidad: precioUnitario.monto_precio
-    };
-  };
-  
-  // Función auxiliar para obtener prioridad de unidad (factor de conversión)
-  const getPrioridadUnidad = (unidadId: number) => {
-    const unidad = unidadesMedida.find(u => u.id === unidadId);
-    return unidad?.factor_conversion || 1;
-  };
-  
-  // Función auxiliar para obtener factor de conversión
-  const getFactorUnidad = (unidadId: number) => {
-    const unidad = unidadesMedida.find(u => u.id === unidadId);
-    return unidad?.factor_conversion || 1;
-  };
+  // Precio por volumen: fuente única en lib/pos/precios.ts
+  const calcularPrecioSegunCantidad = (precios: any[], cantidad: number) =>
+    calcularPrecioPorVolumen(precios, cantidad, unidadesMedida);
 
-  // Función para agregar producto al carrito
-  const agregarAlCarrito = async () => {
+  // Función para agregar producto al carrito. Devuelve true si se agregó.
+  const agregarAlCarrito = async (): Promise<boolean> => {
     if (!productoSeleccionado || !cantidadInput || !localId) {
-      return;
+      return false;
     }
-    
+
     const cantidadFloat = parseFloat(cantidadInput) || 0;
     // Para productos unitarios, redondear. Para peso, mantener decimales
-    const cantidad = productoSeleccionado.tipo_venta_codigo === 'UNITARIO' 
-      ? Math.round(cantidadFloat) 
+    const cantidad = productoSeleccionado.tipo_venta_codigo === 'UNITARIO'
+      ? Math.round(cantidadFloat)
       : cantidadFloat;
     if (cantidad <= 0) {
-      return;
+      return false;
     }
-    
+
     try {
       // Obtener TODOS los precios del producto
       const precios = await getPrecioProductoLocal(productoSeleccionado.id, localId);
-      
+
       if (!precios || precios.length === 0) {
         alert(`No se encontró precio para "${productoSeleccionado.nombre}" en este local`);
-        return;
+        return false;
       }
-      
-      // Calcular el precio correcto según la cantidad
+
       const precioCalculado = calcularPrecioSegunCantidad(precios, cantidad);
-      
       if (!precioCalculado) {
         alert(`No se pudo calcular el precio para la cantidad especificada`);
-        return;
+        return false;
       }
-      
-      const precioUnitario = precioCalculado.precio;
-      const factor = precioCalculado.factor;
-      
-      console.log(`💰 Precio calculado para ${cantidad} unidades:`, {
-        precio_unitario: precioUnitario,
-        factor: factor,
-        unidad: precioCalculado.unidad_medida_id,
-        subtotal: Math.round(cantidad * precioUnitario)
-      });
-      
-      // Verificar si ya existe en el carrito
+
+      const prodSel = productoSeleccionado as any; // el catálogo local trae stock_local/stock_total
+      const stockDisponible: number | null = prodSel.stock_local ?? prodSel.stock_total ?? null;
       const itemExistente = carrito.find(item => item.producto_id === productoSeleccionado.id);
-      
+
       if (itemExistente) {
-        // Actualizar cantidad y recalcular precio
-        const nuevosItems = carrito.map(item => {
-          if (item.producto_id === productoSeleccionado.id) {
-            const nuevaCantidadFloat = item.cantidad + cantidad;
-            const nuevaCantidad = item.tipo_venta_codigo === 'UNITARIO' 
-              ? Math.round(nuevaCantidadFloat) 
-              : nuevaCantidadFloat;
-            
-            // Recalcular precio con la nueva cantidad
-            const nuevoPrecioCalculado = calcularPrecioSegunCantidad(precios, nuevaCantidad);
-            const nuevoPrecioUnitario = nuevoPrecioCalculado ? nuevoPrecioCalculado.precio : precioUnitario;
-            
-            return {
+        // Sumar a la línea existente y recalcular precio por volumen
+        const nuevaCantidadFloat = itemExistente.cantidad + cantidad;
+        const nuevaCantidad = itemExistente.tipo_venta_codigo === 'UNITARIO'
+          ? Math.round(nuevaCantidadFloat)
+          : nuevaCantidadFloat;
+        const nuevoPrecio = calcularPrecioSegunCantidad(precios, nuevaCantidad);
+        const nuevoPrecioUnitario = nuevoPrecio ? nuevoPrecio.precioUnitario : precioCalculado.precioUnitario;
+        setCarrito(carrito.map(item => item.producto_id === productoSeleccionado.id
+          ? {
               ...item,
               cantidad: nuevaCantidad,
               precio_unitario: nuevoPrecioUnitario,
-              subtotal: Math.round(nuevaCantidad * nuevoPrecioUnitario)
-            };
-          }
-          return item;
-        });
-        console.log('📝 Actualizando items del carrito:', nuevosItems);
-        setCarrito(nuevosItems);
+              subtotal: Math.round(nuevaCantidad * nuevoPrecioUnitario),
+              precios,
+              stock_disponible: stockDisponible,
+            }
+          : item));
       } else {
-        // Agregar nuevo item
         const nuevoItem: ItemCarrito = {
           id: Date.now().toString(),
           producto_id: productoSeleccionado.id,
           sku: productoSeleccionado.sku,
           nombre: productoSeleccionado.nombre,
           tipo_venta_codigo: productoSeleccionado.tipo_venta_codigo || 'UNITARIO',
-          cantidad: cantidad,
-          precio_unitario: precioUnitario,
-          subtotal: Math.round(cantidad * precioUnitario),
+          cantidad,
+          precio_unitario: precioCalculado.precioUnitario,
+          subtotal: precioCalculado.subtotal,
           peso_bruto: productoSeleccionado.peso_bruto ?? null,
+          precios,
+          stock_disponible: stockDisponible,
         };
-        console.log('➕ Agregando nuevo item:', nuevoItem);
         setCarrito([...carrito, nuevoItem]);
       }
-      
+
       // Resetear selección
       setProductoSeleccionado(null);
       setCantidadInput('');
-      
+      return true;
     } catch (error) {
       console.error('Error agregando al carrito:', error);
       alert('Error al agregar el producto');
+      return false;
     }
+  };
+
+  // Cambiar la cantidad de una línea del carrito (sin API: usa los precios guardados en el ítem)
+  const actualizarCantidadItem = (itemId: string, cantidadNueva: number) => {
+    setCarrito(prev => prev.map(item => {
+      if (item.id !== itemId) return item;
+      let cantidad = item.tipo_venta_codigo === 'UNITARIO' ? Math.round(cantidadNueva) : cantidadNueva;
+      if (item.stock_disponible != null) cantidad = Math.min(cantidad, item.stock_disponible);
+      if (!(cantidad > 0)) return item;
+      const calc = calcularPrecioSegunCantidad(item.precios || [], cantidad);
+      const precioUnitario = calc ? calc.precioUnitario : item.precio_unitario;
+      return { ...item, cantidad, precio_unitario: precioUnitario, subtotal: Math.round(cantidad * precioUnitario) };
+    }));
   };
 
   // Función para eliminar item del carrito
@@ -738,7 +710,7 @@ export default function POSPedidoPage() {
         })),
         subtotal: totalCarrito,
         total: totalCarrito,
-        medio_pago: medioPagoSeleccionado?.nombre || 'Efectivo',
+        medio_pago: medioPagoSeleccionado?.nombre || '',
         vendedor: usuarioActual?.nombre_completo || 'Sistema POS',
         puntos_ganados: puntosEstimados?.total_puntos || 0,
         costo_delivery: requiereDelivery ? costoDeliveryFinal : undefined,
@@ -1025,6 +997,8 @@ export default function POSPedidoPage() {
           <EtapaCarrito 
             carrito={carrito}
             eliminarDelCarrito={eliminarDelCarrito}
+            actualizarCantidadItem={actualizarCantidadItem}
+            unidadesMedida={unidadesMedida}
             totalCarrito={totalCarrito}
             onAnterior={() => setEtapaActual('productos')}
             onSiguiente={() => setEtapaActual('finalizacion')}
