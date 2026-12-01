@@ -8,7 +8,7 @@ import ProductoAutocomplete from '../components/ProductoAutocomplete';
 interface Cliente { id: number; nombre: string; email?: string; rut?: string; }
 interface Producto { id: number; nombre: string; sku?: string; precio_venta?: number; }
 interface CanalVenta { id: number; nombre: string; }
-interface Local { id: number; nombre: string; es_local_fabricacion: boolean; }
+interface Local { id: number; nombre: string; codigo?: string | null; es_local_fabricacion: boolean; activo?: boolean; }
 interface PrecioInfo { local_id: number; monto_precio: number; }
 
 interface ItemForm {
@@ -20,6 +20,7 @@ interface ItemForm {
   stock_total: number;
   stock_fab: number;
   precios: PrecioInfo[];
+  stock_por_local: Record<number, number>;
 }
 
 export default function NuevaCotizacionPage() {
@@ -61,7 +62,7 @@ export default function NuevaCotizacionPage() {
   }, []);
 
   const agregarItem = () => {
-    setItems([...items, { producto_id: 0, nombre: '', cantidad: 1, precio_unitario: 0, subtotal: 0, stock_total: 0, stock_fab: 0, precios: [] }]);
+    setItems([...items, { producto_id: 0, nombre: '', cantidad: 1, precio_unitario: 0, subtotal: 0, stock_total: 0, stock_fab: 0, precios: [], stock_por_local: {} }]);
   };
 
   const actualizarItem = (idx: number, field: keyof ItemForm, value: any) => {
@@ -73,7 +74,7 @@ export default function NuevaCotizacionPage() {
     setItems(nuevos);
   };
 
-  const seleccionarProducto = (idx: number, productoId: number, nombre: string, precioMax: number, stockTotal: number, stockFab: number, precios: PrecioInfo[]) => {
+  const seleccionarProducto = (idx: number, productoId: number, nombre: string, precioMax: number, stockTotal: number, stockFab: number, precios: PrecioInfo[], stockPorLocal: Record<number, number> = {}) => {
     const nuevos = [...items];
     nuevos[idx] = {
       ...nuevos[idx],
@@ -84,11 +85,25 @@ export default function NuevaCotizacionPage() {
       stock_total: stockTotal,
       stock_fab: stockFab,
       precios,
+      stock_por_local: stockPorLocal,
     };
     setItems(nuevos);
   };
 
   const eliminarItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
+
+  // Locales físicos a mostrar por ítem: activos y sin el local virtual WEB (Tienda Online,
+  // sin stock propio); fabricación primero y luego por nombre. El mismo orden se usa en la
+  // fila de precios (el precio WEB, si existe, va al final).
+  const localesOrdenados = locales
+    .filter(l => l.activo !== false && l.codigo !== 'WEB')
+    .sort((a, b) =>
+      Number(b.es_local_fabricacion) - Number(a.es_local_fabricacion) || a.nombre.localeCompare(b.nombre, 'es'));
+  const ordenLocal = (localId: number) => {
+    const i = localesOrdenados.findIndex(l => l.id === localId);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const fmtCant = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 3 });
 
   const montoTotal = items.reduce((sum, i) => sum + i.subtotal, 0);
 
@@ -231,7 +246,7 @@ export default function NuevaCotizacionPage() {
                         value={item.producto_id}
                         localesFabIds={locales.filter(l => l.es_local_fabricacion).map(l => l.id)}
                         accessToken={user?.access_token ?? undefined}
-                        onSelect={(id, nombre, precio, stockTotal, stockFab, precios) => seleccionarProducto(idx, id, nombre, precio, stockTotal, stockFab, precios)}
+                        onSelect={(id, nombre, precio, stockTotal, stockFab, precios, stockPorLocal) => seleccionarProducto(idx, id, nombre, precio, stockTotal, stockFab, precios, stockPorLocal)}
                       />
                     </div>
                     <div className="col-span-2">
@@ -272,18 +287,40 @@ export default function NuevaCotizacionPage() {
                     </div>
                   </div>
 
-                  {item.producto_id !== 0 && (
-                    <div className="flex flex-wrap items-center gap-3 text-xs pl-1">
-                      <span className={item.stock_fab <= 0 ? 'text-red-400 font-semibold' : 'text-emerald-400'}>
-                        Fab: {item.stock_fab}
-                        {item.stock_total !== item.stock_fab && (
-                          <span className="text-gray-500 ml-1">· Total: {item.stock_total}</span>
-                        )}
-                      </span>
-                      {item.precios.length > 0 && (
-                        <span className="text-gray-500">Precios:</span>
+                  {item.producto_id !== 0 && (() => {
+                    const stockTotalFisico = localesOrdenados.reduce((sum, l) => sum + (item.stock_por_local[l.id] ?? 0), 0);
+                    const faltaFab = item.cantidad - item.stock_fab;
+                    const faltaTotal = item.cantidad - stockTotalFisico;
+                    return (
+                    <div className="space-y-1.5 text-xs pl-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="cotizacion-stock-locales">
+                      <span className="text-gray-500 w-14 shrink-0">Stock:</span>
+                      {localesOrdenados.map((l, li) => {
+                        const stock = item.stock_por_local[l.id] ?? 0;
+                        return (
+                          <span key={l.id} className="inline-flex items-center gap-x-3">
+                          {li > 0 && <span className="text-gray-600" aria-hidden="true">·</span>}
+                          <span
+                            className={stock <= 0 ? 'text-red-400' : l.es_local_fabricacion ? 'text-emerald-400 font-semibold' : 'text-gray-200'}
+                            title={l.es_local_fabricacion ? 'Local de fabricación' : undefined}
+                          >
+                            {l.es_local_fabricacion && '🏭 '}{l.nombre} {fmtCant(stock)}
+                          </span>
+                          </span>
+                        );
+                      })}
+                      <span className="text-gray-400">· Total <span className="font-semibold text-white">{fmtCant(stockTotalFisico)}</span></span>
+                      {faltaFab > 0 && (
+                        <span className="rounded bg-amber-900/40 border border-amber-500/40 px-2 py-0.5 text-amber-300" role="status">
+                          ⚠ faltan {fmtCant(faltaFab)} en fábrica
+                          {faltaTotal > 0 && <> · tampoco alcanza el total de locales (faltan {fmtCant(faltaTotal)})</>}
+                        </span>
                       )}
-                      {item.precios.map((p, pi) => (
+                    </div>
+                    {item.precios.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-gray-500 w-14 shrink-0">Precios:</span>
+                      {[...item.precios].sort((a, b) => ordenLocal(a.local_id) - ordenLocal(b.local_id)).map((p, pi) => (
                         <button
                           key={pi}
                           type="button"
@@ -294,7 +331,10 @@ export default function NuevaCotizacionPage() {
                         </button>
                       ))}
                     </div>
-                  )}
+                    )}
+                    </div>
+                    );
+                  })()}
                 </div>
               ))}
 

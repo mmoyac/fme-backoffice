@@ -16,7 +16,12 @@ interface PrecioInfo {
 interface Props {
   productos: Producto[];
   value: number;
-  onSelect: (productoId: number, nombre: string, precioMaximo: number, stockTotal: number, stockFab: number, precios: PrecioInfo[]) => void;
+  onSelect: (
+    productoId: number, nombre: string, precioMaximo: number, stockTotal: number, stockFab: number,
+    precios: PrecioInfo[],
+    /** Stock por local_id (suma de los registros de inventario de cada local) */
+    stockPorLocal?: Record<number, number>,
+  ) => void;
   localesFabIds?: number[];
   accessToken?: string;
   placeholder?: string;
@@ -74,15 +79,17 @@ export default function ProductoAutocomplete({ productos, value, onSelect, local
 
       let stockTotal = 0;
       let stockFab = 0;
+      const stockPorLocal: Record<number, number> = {};
       if (invRes.ok) {
         const inv: { local_id: number; cantidad_stock: number }[] = await invRes.json();
+        for (const i of inv) stockPorLocal[i.local_id] = (stockPorLocal[i.local_id] ?? 0) + i.cantidad_stock;
         stockTotal = inv.reduce((sum, i) => sum + i.cantidad_stock, 0);
         stockFab = localesFabIds && localesFabIds.length > 0
           ? inv.filter(i => localesFabIds.includes(i.local_id)).reduce((sum, i) => sum + i.cantidad_stock, 0)
           : stockTotal;
       }
 
-      onSelect(prod.id, prod.nombre, precioMax, stockTotal, stockFab, precios);
+      onSelect(prod.id, prod.nombre, precioMax, stockTotal, stockFab, precios, stockPorLocal);
     } finally {
       setCargando(false);
     }
