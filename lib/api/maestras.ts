@@ -1,4 +1,5 @@
 import { AuthService } from '../auth';
+import { mensajeError, errorDeRespuesta } from './errores';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -90,7 +91,7 @@ export async function createTipoDocumento(tipo: TipoDocumentoCreate): Promise<Ti
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear tipo de documento');
+        throw new Error(mensajeError(error.detail, 'Error al crear tipo de documento'));
     }
     return response.json();
 }
@@ -103,7 +104,7 @@ export async function updateTipoDocumento(id: number, tipo: Partial<TipoDocument
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar tipo de documento');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar tipo de documento'));
     }
     return response.json();
 }
@@ -115,7 +116,7 @@ export async function deleteTipoDocumento(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar tipo de documento');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar tipo de documento'));
     }
 }
 
@@ -183,7 +184,7 @@ export async function createCategoria(data: CategoriaCreate): Promise<CategoriaP
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear categoría');
+        throw new Error(mensajeError(error.detail, 'Error al crear categoría'));
     }
     return response.json();
 }
@@ -199,7 +200,7 @@ export async function updateCategoria(id: number, data: CategoriaCreate): Promis
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar categoría');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar categoría'));
     }
     return response.json();
 }
@@ -211,13 +212,14 @@ export async function deleteCategoria(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar categoría');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar categoría'));
     }
 }
 
 // --- Tipos de Venta ---
 
 export interface TipoVentaCreate {
+    codigo: string;
     nombre: string;
     descripcion?: string;
     activo?: boolean;
@@ -239,7 +241,7 @@ export async function createTipoVenta(data: TipoVentaCreate): Promise<TipoVenta>
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear tipo de venta');
+        throw new Error(mensajeError(error.detail, 'Error al crear tipo de venta'));
     }
     return response.json();
 }
@@ -252,7 +254,7 @@ export async function updateTipoVenta(id: number, data: TipoVentaCreate): Promis
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar tipo de venta');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar tipo de venta'));
     }
     return response.json();
 }
@@ -264,7 +266,7 @@ export async function deleteTipoVenta(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar tipo de venta');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar tipo de venta'));
     }
 }
 
@@ -289,7 +291,7 @@ export async function createTipo(data: TipoCreate): Promise<TipoProducto> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear tipo');
+        throw new Error(mensajeError(error.detail, 'Error al crear tipo'));
     }
     return response.json();
 }
@@ -305,7 +307,7 @@ export async function updateTipo(id: number, data: TipoCreate): Promise<TipoProd
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar tipo');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar tipo'));
     }
     return response.json();
 }
@@ -317,7 +319,7 @@ export async function deleteTipo(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar tipo');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar tipo'));
     }
 }
 
@@ -342,7 +344,7 @@ export async function createUnidad(data: UnidadCreate): Promise<UnidadMedida> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear unidad');
+        throw new Error(mensajeError(error.detail, 'Error al crear unidad'));
     }
     return response.json();
 }
@@ -358,7 +360,7 @@ export async function updateUnidad(id: number, data: UnidadCreate): Promise<Unid
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar unidad');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar unidad'));
     }
     return response.json();
 }
@@ -370,7 +372,7 @@ export async function deleteUnidad(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar unidad');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar unidad'));
     }
 }
 
@@ -402,7 +404,7 @@ export async function createMedioPago(data: Omit<MedioPago, 'id'>): Promise<Medi
         headers: { 'Content-Type': 'application/json', ...AuthService.getAuthHeaders() },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al crear medio de pago');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al crear medio de pago');
     return response.json();
 }
 
@@ -412,7 +414,7 @@ export async function updateMedioPago(id: number, data: Partial<Omit<MedioPago, 
         headers: { 'Content-Type': 'application/json', ...AuthService.getAuthHeaders() },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al actualizar medio de pago');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al actualizar medio de pago');
     return response.json();
 }
 
@@ -443,7 +445,7 @@ export async function createEstadoCheque(data: Omit<EstadoCheque, 'id'>): Promis
         headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al crear estado de cheque');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al crear estado de cheque');
     return response.json();
 }
 
@@ -453,7 +455,7 @@ export async function updateEstadoCheque(id: number, data: Partial<Omit<EstadoCh
         headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al actualizar estado de cheque');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al actualizar estado de cheque');
     return response.json();
 }
 
@@ -483,7 +485,7 @@ export async function createBanco(data: Omit<Banco, 'id'>): Promise<Banco> {
         headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al crear banco');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al crear banco');
     return response.json();
 }
 
@@ -493,6 +495,6 @@ export async function updateBanco(id: number, data: Partial<Omit<Banco, 'id'>>):
         headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Error al actualizar banco');
+    if (!response.ok) throw await errorDeRespuesta(response, 'Error al actualizar banco');
     return response.json();
 }

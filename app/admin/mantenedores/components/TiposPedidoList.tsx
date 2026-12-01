@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { mensajeError } from '@/lib/api/errores';
 import { useAuth } from '@/lib/AuthProvider';
 
 interface TipoPedido {
@@ -143,7 +144,7 @@ export default function TiposPedidoList() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.detail || 'Error al guardar tipo de pedido');
+        throw new Error(mensajeError(errorData.detail, 'Error al guardar tipo de pedido'));
       }
 
       fetchTiposPedido();
@@ -169,7 +170,7 @@ export default function TiposPedidoList() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.detail || 'Error al eliminar tipo de pedido');
+        throw new Error(mensajeError(errorData.detail, 'Error al eliminar tipo de pedido'));
       }
 
       fetchTiposPedido();

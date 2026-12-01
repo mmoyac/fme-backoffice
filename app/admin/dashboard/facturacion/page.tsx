@@ -10,6 +10,8 @@ const GraficoFacturacionMensual = dynamic(() => import('./Graficos'), {
 });
 import { listarFacturas } from '@/lib/api/facturas';
 import type { Pedido } from '@/lib/api/pedidos';
+import { getResumenCobranza, type ResumenCobranza } from '@/lib/api/cobranza';
+import { getComprasPorPagar, type ComprasPorPagarResponse } from '@/lib/api/compras';
 
 function fmt(n: number) {
   return `$${Math.round(n).toLocaleString('es-CL')}`;
@@ -33,6 +35,10 @@ function BarraProgreso({ valor, total, color }: { valor: number; total: number; 
 export default function TableroFacturacionPage() {
   const router = useRouter();
   const [facturas, setFacturas] = useState<Pedido[]>([]);
+  // Ventas: resumen del módulo Cobranza (todas las ventas, no solo facturas)
+  const [cobranza, setCobranza] = useState<ResumenCobranza | null>(null);
+  // Compras: facturas de compra (FAC/ND) con su saldo, incluidas las pagadas para el gráfico mensual
+  const [compras, setCompras] = useState<ComprasPorPagarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,8 +46,14 @@ export default function TableroFacturacionPage() {
     try {
       setLoading(true);
       setError('');
-      const data = await listarFacturas();
+      const [data, resumenCobranza, comprasData] = await Promise.all([
+        listarFacturas(),
+        getResumenCobranza().catch(() => null),
+        getComprasPorPagar({ incluir_pagadas: true }).catch(() => null),
+      ]);
       setFacturas(data);
+      setCobranza(resumenCobranza);
+      setCompras(comprasData);
     } catch (e: any) {
       setError(e.message || 'Error al cargar facturas');
     } finally {
@@ -72,8 +84,33 @@ export default function TableroFacturacionPage() {
   const rechazadas = activas.filter(f => f.estado_sii === 'RECHAZADO').length;
   const pendientesSii = activas.filter(f => !f.estado_sii || f.estado_sii === 'PENDIENTE').length;
 
+  // Compras (cuentas por pagar)
+  const itemsCompra = compras?.items ?? [];
+  const comprasConSaldo = itemsCompra.filter(c => c.saldo > 0);
+  const totalPorPagar = compras?.totales.adeudado ?? 0;
+  const totalVencidoCompras = compras?.totales.vencido ?? 0;
+  const porVencer7d = compras?.totales.por_vencer_7d ?? 0;
+
+  // Ventas: el "por cobrar" total viene de Cobranza (incluye boletas y ventas sin factura)
+  const porCobrarVentas = cobranza?.total_por_cobrar ?? totalPorCobrar;
+  const posicionNeta = porCobrarVentas - totalPorPagar;
+
+  // Ranking proveedores por saldo adeudado
+  const rankingProveedores: { nombre: string; monto: number; cantidad: number; vencido: number }[] = [];
+  comprasConSaldo.forEach(c => {
+    const nombre = c.proveedor_nombre || `Proveedor #${c.proveedor_id}`;
+    const r = rankingProveedores.find(x => x.nombre === nombre);
+    const vencido = c.estado_pago === 'VENCIDA' ? c.saldo : 0;
+    if (r) { r.monto += c.saldo; r.cantidad++; r.vencido += vencido; }
+    else rankingProveedores.push({ nombre, monto: c.saldo, cantidad: 1, vencido });
+  });
+  rankingProveedores.sort((a, b) => b.monto - a.monto);
+
+  // Próximos pagos a proveedores (el backend ya ordena por vencimiento)
+  const proximosPagos = comprasConSaldo.slice(0, 6);
+
   // ── Gráfico facturación por mes (últimos 12 meses) ────────────────────────
-  const datosMes: { mes: string; facturado: number; cobrado: number; porCobrar: number }[] = [];
+  const datosMes: { mes: string; facturado: number; cobrado: number; porCobrar: number; compras: number }[] = [];
   {
     const hoy = new Date();
     for (let i = 11; i >= 0; i--) {
@@ -89,6 +126,14 @@ export default function TableroFacturacionPage() {
         facturado: del_mes.reduce((s, f) => s + neto(f), 0),
         cobrado:   del_mes.filter(f => f.pagado).reduce((s, f) => s + neto(f), 0),
         porCobrar: del_mes.filter(f => !f.pagado).reduce((s, f) => s + neto(f), 0),
+        compras: itemsCompra
+          .filter(c => {
+            if (!c.fecha_compra) return false;
+            // fecha_compra viene como 'YYYY-MM-DD': se parsea sin zona horaria para no correr el mes
+            const [y, m] = c.fecha_compra.slice(0, 10).split('-').map(Number);
+            return y === d.getFullYear() && m - 1 === d.getMonth();
+          })
+          .reduce((s, c) => s + c.total_documento, 0),
       });
     }
   }
@@ -150,7 +195,7 @@ export default function TableroFacturacionPage() {
             <h1 className="text-3xl font-bold text-transparent bg-gradient-to-r from-orange-300 to-yellow-300 bg-clip-text">
               🧾 Tablero de Facturación
             </h1>
-            <p className="text-slate-400 mt-1">Control de cobranza, estado SII y gestión de pagos</p>
+            <p className="text-slate-400 mt-1">Ventas por cobrar, compras por pagar, estado SII y gestión de pagos</p>
           </div>
           <button
             onClick={cargar}
@@ -164,7 +209,47 @@ export default function TableroFacturacionPage() {
           <div className="bg-red-900/50 border border-red-500 text-red-200 rounded-lg p-4 text-sm">⚠️ {error}</div>
         )}
 
-        {/* ── Fila 1: KPIs financieros ── */}
+        {/* ── Fila 0: Ventas vs Compras ── */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button
+            onClick={() => router.push('/admin/cobranza')}
+            className="text-left bg-slate-800 border border-yellow-600 hover:border-yellow-400 rounded-xl p-5 transition-colors"
+          >
+            <p className="text-slate-400 text-xs uppercase tracking-wider mb-2">💰 Ventas por cobrar</p>
+            <p className="text-2xl font-bold text-yellow-400">{fmt(porCobrarVentas)}</p>
+            <p className="text-slate-500 text-xs mt-1">
+              {cobranza
+                ? <>Todas las ventas (cheques y transferencias){cobranza.total_vencido > 0 && <> · <span className="text-red-400">{fmt(cobranza.total_vencido)} vencido</span></>}</>
+                : 'Solo facturas (no se pudo cargar Cobranza)'}
+            </p>
+            <p className="text-teal-400 text-xs mt-2">Ver Cobranza →</p>
+          </button>
+          <button
+            onClick={() => router.push('/admin/facturas?tab=compras')}
+            className="text-left bg-slate-800 border border-purple-600 hover:border-purple-400 rounded-xl p-5 transition-colors"
+          >
+            <p className="text-slate-400 text-xs uppercase tracking-wider mb-2">🛒 Compras por pagar</p>
+            <p className="text-2xl font-bold text-purple-400">{compras ? fmt(totalPorPagar) : '—'}</p>
+            <p className="text-slate-500 text-xs mt-1">
+              {compras
+                ? <>{comprasConSaldo.length} facturas de proveedor{totalVencidoCompras > 0 && <> · <span className="text-red-400">{fmt(totalVencidoCompras)} vencido</span></>}</>
+                : 'No se pudieron cargar las compras por pagar'}
+            </p>
+            <p className="text-teal-400 text-xs mt-2">Ver compras por pagar →</p>
+          </button>
+          <div className={`bg-slate-800 border rounded-xl p-5 ${posicionNeta >= 0 ? 'border-green-700' : 'border-red-700'}`}>
+            <p className="text-slate-400 text-xs uppercase tracking-wider mb-2">⚖️ Posición neta</p>
+            <p className={`text-2xl font-bold ${posicionNeta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+              {posicionNeta < 0 ? '−' : ''}{fmt(Math.abs(posicionNeta))}
+            </p>
+            <p className="text-slate-500 text-xs mt-1">
+              Por cobrar − por pagar. {posicionNeta >= 0 ? 'Te deben más de lo que debes.' : 'Debes más de lo que te deben.'}
+            </p>
+          </div>
+        </div>
+
+        {/* ── Fila 1: KPIs financieros (facturas de venta) ── */}
+        <p className="text-slate-400 text-xs uppercase tracking-wider -mb-2">Facturas de venta</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { label: 'Total facturado', valor: totalFacturado, sub: `${activas.length} facturas`, color: 'text-white', border: 'border-slate-600' },
@@ -190,16 +275,17 @@ export default function TableroFacturacionPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
               <h3 className="text-white font-semibold text-lg">📈 Facturación por Mes</h3>
-              <p className="text-slate-400 text-sm mt-0.5">Últimos 12 meses — facturado, cobrado y por cobrar</p>
+              <p className="text-slate-400 text-sm mt-0.5">Últimos 12 meses — ventas facturadas, cobrado, por cobrar y compras</p>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-cyan-500 inline-block"></span> Facturado</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-cyan-500 inline-block"></span> Ventas facturadas</span>
               <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-green-500 inline-block"></span> Cobrado</span>
               <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-yellow-500 inline-block"></span> Por cobrar</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-purple-500 inline-block"></span> Compras</span>
             </div>
           </div>
 
-          {datosMes.every(d => d.facturado === 0) ? (
+          {datosMes.every(d => d.facturado === 0 && d.compras === 0) ? (
             <div className="flex items-center justify-center h-40 text-slate-500 text-sm">
               Sin datos de facturación aún
             </div>
@@ -292,6 +378,93 @@ export default function TableroFacturacionPage() {
             </div>
           </div>
         </div>
+
+        {/* ── Compras por pagar ── */}
+        {compras && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Totales */}
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-white font-semibold mb-4 flex items-center gap-2">🛒 Compras por Pagar</h3>
+              <div className="space-y-3">
+                {[
+                  { label: 'Vencido', valor: totalVencidoCompras, color: 'text-red-400', dot: 'bg-red-400' },
+                  { label: 'Vence en 7 días', valor: porVencer7d, color: 'text-orange-400', dot: 'bg-orange-400' },
+                  { label: 'Más adelante', valor: Math.max(0, totalPorPagar - totalVencidoCompras - porVencer7d), color: 'text-blue-400', dot: 'bg-blue-400' },
+                ].map(d => (
+                  <div key={d.label} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${d.dot}`}></span>
+                      <span className="text-slate-300 text-sm">{d.label}</span>
+                    </div>
+                    <span className={`font-semibold text-sm ${d.color}`}>{fmt(d.valor)}</span>
+                  </div>
+                ))}
+                <div className="border-t border-slate-700 pt-3 flex justify-between">
+                  <span className="text-slate-400 text-sm font-medium">Total por pagar</span>
+                  <span className="text-purple-400 font-bold">{fmt(totalPorPagar)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Top proveedores */}
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-white font-semibold mb-4">🏭 Proveedores con más deuda</h3>
+              {rankingProveedores.length === 0 ? (
+                <p className="text-slate-500 text-sm text-center py-6">🎉 No hay deudas con proveedores</p>
+              ) : (
+                <div className="space-y-2">
+                  {rankingProveedores.slice(0, 6).map(p => (
+                    <div key={p.nombre} className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-slate-200 text-sm truncate">{p.nombre}</p>
+                        <p className="text-slate-500 text-xs">
+                          {p.cantidad} {p.cantidad === 1 ? 'factura' : 'facturas'}
+                          {p.vencido > 0 && <span className="text-red-400"> · {fmt(p.vencido)} vencido</span>}
+                        </p>
+                      </div>
+                      <span className="text-purple-300 font-semibold text-sm whitespace-nowrap">{fmt(p.monto)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Próximos pagos */}
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-white font-semibold">📅 Próximos pagos</h3>
+                <button
+                  onClick={() => router.push('/admin/facturas?tab=compras')}
+                  className="text-teal-400 hover:text-teal-300 text-xs transition-colors"
+                >
+                  Ver todas →
+                </button>
+              </div>
+              {proximosPagos.length === 0 ? (
+                <p className="text-slate-500 text-sm text-center py-6">Sin pagos pendientes</p>
+              ) : (
+                <div className="space-y-2">
+                  {proximosPagos.map(c => (
+                    <div key={c.id} className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-slate-200 text-sm truncate">
+                          {c.proveedor_nombre || `Proveedor #${c.proveedor_id}`}
+                          {c.numero_documento && <span className="text-slate-500"> · {c.tipo_documento_codigo} {c.numero_documento}</span>}
+                        </p>
+                        <p className={`text-xs ${c.dias_para_vencer != null && c.dias_para_vencer < 0 ? 'text-red-400' : c.dias_para_vencer != null && c.dias_para_vencer <= 7 ? 'text-orange-400' : 'text-slate-500'}`}>
+                          {c.fecha_vencimiento
+                            ? <>Vence {formatFecha(c.fecha_vencimiento)}{c.dias_para_vencer != null && (c.dias_para_vencer < 0 ? ` (hace ${-c.dias_para_vencer} d)` : ` (en ${c.dias_para_vencer} d)`)}</>
+                            : 'Sin fecha de vencimiento'}
+                        </p>
+                      </div>
+                      <span className="text-purple-300 font-semibold text-sm whitespace-nowrap">{fmt(c.saldo)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ── Fila 3: Ranking clientes + Alertas ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

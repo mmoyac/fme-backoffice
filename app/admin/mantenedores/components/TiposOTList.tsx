@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { mensajeError } from '@/lib/api/errores';
 import { useAuth } from '@/lib/AuthProvider';
 
 interface TipoOT {
@@ -70,7 +71,7 @@ export default function TiposOTList() {
       });
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || 'Error al guardar');
+        throw new Error(mensajeError(err.detail, 'Error al guardar'));
       }
       fetchTipos();
       setModalOpen(false);

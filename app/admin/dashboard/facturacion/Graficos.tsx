@@ -9,7 +9,16 @@ export interface DatoMes {
   facturado: number;
   cobrado: number;
   porCobrar: number;
+  /** Facturas de compra (FAC/ND) del mes */
+  compras: number;
 }
+
+const ETIQUETAS: Record<string, string> = {
+  facturado: 'Ventas facturadas',
+  cobrado: 'Cobrado',
+  porCobrar: 'Por cobrar',
+  compras: 'Compras',
+};
 
 export default function GraficoFacturacionMensual({ datos }: { datos: DatoMes[] }) {
   return (
@@ -35,12 +44,13 @@ export default function GraficoFacturacionMensual({ datos }: { datos: DatoMes[] 
           itemStyle={{ color: '#cbd5e1' }}
           formatter={(value, name) => [
             `$${Math.round(Number(value ?? 0)).toLocaleString('es-CL')}`,
-            name === 'facturado' ? 'Facturado' : name === 'cobrado' ? 'Cobrado' : 'Por cobrar'
+            ETIQUETAS[String(name)] ?? String(name)
           ] as [string, string]}
         />
         <Bar dataKey="facturado" fill="#06b6d4" radius={[3, 3, 0, 0]} maxBarSize={32} />
         <Bar dataKey="cobrado"   fill="#22c55e" radius={[3, 3, 0, 0]} maxBarSize={32} />
         <Bar dataKey="porCobrar" fill="#eab308" radius={[3, 3, 0, 0]} maxBarSize={32} />
+        <Bar dataKey="compras"   fill="#a855f7" radius={[3, 3, 0, 0]} maxBarSize={32} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -89,6 +89,7 @@ export const deleteTipoVehiculo = async (id: number): Promise<void> => {
  * API functions para el módulo de Recepción de Mercancías (Sistema WMS)
  */
 import { AuthService } from '../auth';
+import { mensajeError } from './errores';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -257,7 +258,7 @@ async function apiRequest(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: 'Error en la respuesta' }));
-    throw new Error(error.detail || `Error ${response.status}`);
+    throw new Error(mensajeError(error.detail, `Error ${response.status}`));
   }
 
   return response.json();

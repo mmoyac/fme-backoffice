@@ -105,7 +105,11 @@ export default function CobranzaPage() {
     const [items, setItems] = useState<ItemCobranza[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [filtroTipo, setFiltroTipo] = useState('');
+    // Filtro inicial desde la URL (?tipo=CHEQUE|TRANSFERENCIA), usado por la tarjeta "Cobranza" del dashboard
+    const [filtroTipo, setFiltroTipo] = useState(() => {
+        const t = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tipo') : null;
+        return t === 'CHEQUE' || t === 'TRANSFERENCIA' ? t : '';
+    });
     const [busqueda, setBusqueda] = useState('');
 
     // Modal confirmar transferencia

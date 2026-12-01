@@ -1,4 +1,5 @@
 import { AuthService } from '../auth';
+import { mensajeError } from './errores';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -43,7 +44,7 @@ export async function createPaletaColor(data: Omit<PaletaColor, "id" | "creado_p
   });
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.detail || 'Error al crear paleta de colores');
+    throw new Error(mensajeError(error.detail, 'Error al crear paleta de colores'));
   }
   return response.json();
 }
@@ -60,7 +61,7 @@ export async function updatePaletaColor(id: number, data: Partial<PaletaColor>):
   });
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.detail || 'Error al actualizar paleta de colores');
+    throw new Error(mensajeError(error.detail, 'Error al actualizar paleta de colores'));
   }
   return response.json();
 }
@@ -73,6 +74,6 @@ export async function deletePaletaColor(id: number): Promise<void> {
   });
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.detail || 'Error al eliminar paleta de colores');
+    throw new Error(mensajeError(error.detail, 'Error al eliminar paleta de colores'));
   }
 }

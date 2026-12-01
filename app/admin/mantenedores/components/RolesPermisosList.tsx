@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { mensajeError } from '@/lib/api/errores';
 import { AuthService } from '@/lib/auth';
 
 interface Role {
@@ -85,7 +86,7 @@ export default function RolesPermisosList() {
                 fetchRoles();
             } else {
                 const err = await res.json();
-                alert(`Error: ${err.detail}`);
+                alert(`Error: ${mensajeError(err.detail, "error desconocido")}`);
             }
         } catch (e) { alert('Error al crear rol'); }
     };
@@ -104,7 +105,7 @@ export default function RolesPermisosList() {
                 fetchRoles();
             } else {
                 const err = await res.json();
-                alert(`Error: ${err.detail}`);
+                alert(`Error: ${mensajeError(err.detail, "error desconocido")}`);
             }
         } catch (e) { alert('Error al actualizar rol'); }
     };
@@ -121,7 +122,7 @@ export default function RolesPermisosList() {
                 fetchRoles();
             } else {
                 const err = await res.json();
-                alert(`Error: ${err.detail}`);
+                alert(`Error: ${mensajeError(err.detail, "error desconocido")}`);
             }
         } catch (e) { alert('Error al eliminar rol'); }
     };

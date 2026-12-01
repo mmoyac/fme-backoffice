@@ -35,14 +35,20 @@ export interface ItemCobranza {
 
 export interface ResumenCobranza {
     cheques: {
+        /** Todo lo que falta cobrar en cheques: al día + vencidos + pedidos sin cheques ingresados */
         monto_pendiente: number;
+        monto_vencido: number;
+        monto_sin_cheques: number;
         cantidad_pedidos: number;
     };
     transferencias: {
+        /** Solo las que aún no vencen */
         monto_pendiente: number;
         monto_vencido: number;
         cantidad_cobros: number;
+        cantidad_vencidos: number;
     };
+    total_vencido: number;
     total_por_cobrar: number;
 }
 

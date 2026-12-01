@@ -8,6 +8,7 @@ import { listarHojasRuta } from '@/lib/api/hojas_ruta';
 import { getSolicitudes } from '@/lib/api/solicitudes';
 import { getProductos } from '@/lib/api/productos';
 import { getEstadosEnrolamiento } from '@/lib/api/recepcion';
+import { getResumenCobranza, type ResumenCobranza } from '@/lib/api/cobranza';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function DashboardPage() {
   const [solicitudesData, setSolicitudesData] = useState<any>(null);
   const [stockData, setStockData] = useState<any>(null);
   const [porEntregar, setPorEntregar] = useState<PorEntregar | null>(null);
+  const [cobranza, setCobranza] = useState<ResumenCobranza | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       getPorEntregar().then(setPorEntregar).catch(() => null);
+      getResumenCobranza().then(setCobranza).catch(() => null);
       const [ventasData, cajasData, facturasArr, hojasArr, solicitudesArr, productosArr, estadosArr] = await Promise.all([
         getEstadisticasDashboard().catch(() => null),
         getMetricasCaja().catch(() => null),
@@ -152,9 +155,23 @@ export default function DashboardPage() {
       ] : []
     },
     {
+      id: 'cobranza',
+      titulo: 'Cobranza',
+      descripcion: 'Cheques y transferencias pendientes de cobro (mismos datos que el módulo Cobranza)',
+      icono: '💳',
+      ruta: '/admin/cobranza',
+      color: 'from-amber-500 to-orange-500',
+      metricas: cobranza ? [
+        { label: 'Total por cobrar', valor: formatCurrency(cobranza.total_por_cobrar), icon: '💰', ruta: '/admin/cobranza' },
+        { label: 'Vencido', valor: formatCurrency(cobranza.total_vencido), icon: '🔴', ruta: '/admin/cobranza', alerta: cobranza.total_vencido > 0 },
+        { label: `Cheques (${cobranza.cheques.cantidad_pedidos} pedidos)`, valor: formatCurrency(cobranza.cheques.monto_pendiente), icon: '📝', ruta: '/admin/cobranza?tipo=CHEQUE' },
+        { label: `Transferencias (${cobranza.transferencias.cantidad_cobros + cobranza.transferencias.cantidad_vencidos})`, valor: formatCurrency(cobranza.transferencias.monto_pendiente + cobranza.transferencias.monto_vencido), icon: '🏦', ruta: '/admin/cobranza?tipo=TRANSFERENCIA' },
+      ] : []
+    },
+    {
       id: 'facturacion',
       titulo: 'Tablero de Facturación',
-      descripcion: 'Cobranza, estado SII, cheques y clientes deudores',
+      descripcion: 'Ventas por cobrar, compras por pagar, estado SII y clientes deudores',
       icono: '🧾',
       ruta: '/admin/dashboard/facturacion',
       color: 'from-orange-500 to-yellow-500',
