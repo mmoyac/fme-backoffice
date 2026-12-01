@@ -56,7 +56,8 @@ export default function ProveedoresPage() {
             telefono: '',
             direccion: '',
             tipo_proveedor_id: null,
-            activo: true
+            activo: true,
+            plazo_pago_dias: 30
         });
         setModalOpen(true);
     }
@@ -71,7 +72,8 @@ export default function ProveedoresPage() {
             telefono: proveedor.telefono || '',
             direccion: proveedor.direccion || '',
             tipo_proveedor_id: proveedor.tipo_proveedor_id || null,
-            activo: proveedor.activo
+            activo: proveedor.activo,
+            plazo_pago_dias: proveedor.plazo_pago_dias ?? 30
         });
         setModalOpen(true);
     }
@@ -247,6 +249,19 @@ export default function ProveedoresPage() {
                                     value={formData.direccion}
                                     onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-sm text-gray-300 mb-1" htmlFor="plazo_pago_dias">Plazo de pago (días)</label>
+                                <input
+                                    id="plazo_pago_dias"
+                                    type="number"
+                                    min={0}
+                                    max={365}
+                                    className="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-white"
+                                    value={formData.plazo_pago_dias ?? 30}
+                                    onChange={(e) => setFormData({ ...formData, plazo_pago_dias: Math.max(0, parseInt(e.target.value) || 0) })}
+                                />
+                                <p className="text-xs text-gray-500 mt-1">Se usa para calcular el vencimiento de sus facturas.</p>
                             </div>
                             <div className="flex items-center">
                                 <input

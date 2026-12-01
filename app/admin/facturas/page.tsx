@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { listarFacturas, registrarFolio, descargarFactura } from '@/lib/api/facturas';
 import type { Pedido } from '@/lib/api/pedidos';
 import DataList from '@/components/ui/DataList';
+import ComprasPorPagar from '@/components/facturas/ComprasPorPagar';
 
 const ESTADOS_SII = [
   { value: '', label: 'Todos los estados' },
@@ -37,7 +38,46 @@ function formatMonto(monto?: number) {
   return `$${Math.round(monto).toLocaleString('es-CL')}`;
 }
 
+type TabFacturas = 'ventas' | 'compras';
+
+// Pestañas: Ventas (facturas emitidas, sin cambios) y Compras por pagar
+// (add-cuentas-por-pagar-compras). ?tab=compras abre directo la segunda.
 export default function FacturasPage() {
+  const [tab, setTab] = useState<TabFacturas>('ventas');
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'compras') setTab('compras');
+  }, []);
+
+  const cambiarTab = (t: TabFacturas) => {
+    setTab(t);
+    const url = new URL(window.location.href);
+    if (t === 'ventas') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', t);
+    window.history.replaceState(null, '', url.toString());
+  };
+
+  const claseTab = (t: TabFacturas) =>
+    `px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+      tab === t ? 'border-teal-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'
+    }`;
+
+  return (
+    <div>
+      <div role="tablist" aria-label="Tipo de facturas" className="flex gap-1 border-b border-slate-700 md:mx-6 mb-2">
+        <button role="tab" aria-selected={tab === 'ventas'} className={claseTab('ventas')} onClick={() => cambiarTab('ventas')}>
+          Ventas
+        </button>
+        <button role="tab" aria-selected={tab === 'compras'} className={claseTab('compras')} onClick={() => cambiarTab('compras')}>
+          Compras por pagar
+        </button>
+      </div>
+      {tab === 'ventas' ? <FacturasVentas /> : <ComprasPorPagar />}
+    </div>
+  );
+}
+
+function FacturasVentas() {
   const [facturas, setFacturas] = useState<Pedido[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

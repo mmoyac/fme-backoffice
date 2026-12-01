@@ -6,6 +6,7 @@ import { getProveedores, Proveedor, updateCompra, getCompra, DetalleCompra } fro
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import { useCuentaPorPagarForm, CuentaPorPagarCampos } from '@/components/compras/CuentaPorPagarCampos';
 import { useAuth } from '@/lib/AuthProvider';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
@@ -29,6 +30,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
     const [numeroDocumento, setNumeroDocumento] = useState('');
     const [notas, setNotas] = useState('');
     const [detalles, setDetalles] = useState<DetalleCompra[]>([]);
+    const [cxpInicial, setCxpInicial] = useState<{ total?: number | null; vencimiento?: string | null }>({});
 
     // Current line being added
     const [selectedProducto, setSelectedProducto] = useState<number>(0);
@@ -88,6 +90,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
             setTipoDocumentoId(data.tipo_documento_id);
             setNumeroDocumento(data.numero_documento || '');
             setNotas(data.notas || '');
+            setCxpInicial({ total: data.total_documento ?? null, vencimiento: data.fecha_vencimiento ?? null });
 
             const detallesMapped: DetalleCompra[] = data.detalles.map(d => ({
                 producto_id: d.producto_id,
@@ -144,6 +147,12 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
             return;
         }
 
+        const errorCxp = cxpForm.error();
+        if (errorCxp) {
+            alert(errorCxp);
+            return;
+        }
+
         try {
             setSubmitting(true);
             await updateCompra(id, {
@@ -153,7 +162,8 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                 tipo_documento_id: tipoDocumentoId,
                 numero_documento: numeroDocumento,
                 notas: notas,
-                detalles: detalles
+                detalles: detalles,
+                ...cxpForm.payload(),
             });
             alert('Compra actualizada exitosamente');
             router.push('/admin/compras');
@@ -165,6 +175,13 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
     }
 
     const montoTotal = detalles.reduce((sum, d) => sum + (d.cantidad * d.precio_unitario), 0);
+    const cxpForm = useCuentaPorPagarForm({
+        tipoCodigo: tiposDocumento.find(t => t.id === tipoDocumentoId)?.codigo,
+        montoNeto: montoTotal,
+        fechaCompra,
+        plazoDias: proveedores.find(p => p.id === proveedorId)?.plazo_pago_dias,
+        inicial: cxpInicial,
+    });
 
     if (loading) {
         return (
@@ -252,6 +269,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                 onChange={(e) => setNotas(e.target.value)}
                             />
                         </div>
+                        <CuentaPorPagarCampos form={cxpForm} />
                     </div>
                 </div>
 

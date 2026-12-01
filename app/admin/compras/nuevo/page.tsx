@@ -6,6 +6,7 @@ import { getProveedores, Proveedor, createCompra, DetalleCompra, getCompra } fro
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import { useCuentaPorPagarForm, CuentaPorPagarCampos } from '@/components/compras/CuentaPorPagarCampos';
 import { useAuth } from '@/lib/AuthProvider';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
@@ -175,6 +176,12 @@ export default function NuevaCompraPage() {
             return;
         }
 
+        const errorCxp = cxpForm.error();
+        if (errorCxp) {
+            alert(errorCxp);
+            return;
+        }
+
         try {
             setSubmitting(true);
             await createCompra({
@@ -184,7 +191,8 @@ export default function NuevaCompraPage() {
                 tipo_documento_id: tipoDocumentoId,
                 numero_documento: numeroDocumento,
                 notas: notas,
-                detalles: detalles
+                detalles: detalles,
+                ...cxpForm.payload(),
             });
             alert('Compra registrada exitosamente');
             router.push('/admin/compras');
@@ -196,6 +204,12 @@ export default function NuevaCompraPage() {
     }
 
     const montoTotal = detalles.reduce((sum, d) => sum + (d.cantidad * d.precio_unitario), 0);
+    const cxpForm = useCuentaPorPagarForm({
+        tipoCodigo: tiposDocumento.find(t => t.id === tipoDocumentoId)?.codigo,
+        montoNeto: montoTotal,
+        fechaCompra,
+        plazoDias: proveedores.find(p => p.id === proveedorId)?.plazo_pago_dias,
+    });
 
     if (loading) {
         return (
@@ -288,6 +302,7 @@ export default function NuevaCompraPage() {
                                 onChange={(e) => setNotas(e.target.value)}
                             />
                         </div>
+                        <CuentaPorPagarCampos form={cxpForm} />
                     </div>
                 </div>
 

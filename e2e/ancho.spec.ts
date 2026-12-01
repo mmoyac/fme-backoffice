@@ -64,6 +64,7 @@ const PANTALLAS: [string, string, string?][] = [
   ['Recepción · Lote nuevo', '/admin/recepcion/lotes/nuevo'],
   ['Recepción · Ubicaciones', '/admin/recepcion/ubicaciones'],
   ['Facturas', '/admin/facturas'],
+  ['Facturas · Compras por pagar', '/admin/facturas?tab=compras'],
   ['Dashboard', '/admin/dashboard'],
   ['Dashboard · Ventas', '/admin/dashboard/ventas'],
   ['Dashboard · Cajas', '/admin/dashboard/cajas'],

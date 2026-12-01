@@ -1,4 +1,5 @@
 import { AuthService } from '../auth';
+import { mensajeError } from './errores';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -37,7 +38,7 @@ export async function createTipoProveedor(tipo: TipoProveedorCreate): Promise<Ti
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear tipo de proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al crear tipo de proveedor'));
     }
     return response.json();
 }
@@ -50,7 +51,7 @@ export async function updateTipoProveedor(id: number, tipo: Partial<TipoProveedo
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar tipo de proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar tipo de proveedor'));
     }
     return response.json();
 }
@@ -62,7 +63,7 @@ export async function deleteTipoProveedor(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar tipo de proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar tipo de proveedor'));
     }
 }
 
@@ -81,6 +82,7 @@ export interface Proveedor {
     tipo_proveedor_id?: number | null;
     tipo_proveedor?: TipoProveedor | null;
     activo: boolean;
+    plazo_pago_dias?: number;
 }
 
 export interface ProveedorCreate {
@@ -92,6 +94,7 @@ export interface ProveedorCreate {
     direccion?: string;
     tipo_proveedor_id?: number | null;
     activo?: boolean;
+    plazo_pago_dias?: number;
 }
 
 export async function getProveedores(): Promise<Proveedor[]> {
@@ -110,7 +113,7 @@ export async function createProveedor(proveedor: ProveedorCreate): Promise<Prove
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al crear proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al crear proveedor'));
     }
     return response.json();
 }
@@ -123,7 +126,7 @@ export async function updateProveedor(id: number, proveedor: Partial<ProveedorCr
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar proveedor'));
     }
     return response.json();
 }
@@ -135,7 +138,7 @@ export async function deleteProveedor(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar proveedor');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar proveedor'));
     }
 }
 
@@ -162,6 +165,73 @@ export interface CompraCreate {
     tipo_documento_id: number;
     notas?: string;
     detalles: DetalleCompra[];
+    /** Total de la factura con IVA (solo FAC/ND; si se omite = monto de la compra) */
+    total_documento?: number | null;
+    /** YYYY-MM-DD (solo FAC/ND; si se omite = fecha + plazo del proveedor) */
+    fecha_vencimiento?: string | null;
+}
+
+// ---- Cuentas por pagar (add-cuentas-por-pagar-compras) ----
+
+export type EstadoPagoCompra = 'PENDIENTE' | 'PARCIAL' | 'VENCIDA' | 'PAGADA' | 'PAGADA_HISTORICA' | 'NO_APLICA';
+
+/** Documentos de compra que generan deuda con el proveedor. */
+export const CODIGOS_DOC_CON_DEUDA = ['FAC', 'ND'];
+
+export const ESTADO_PAGO_LABEL: Record<EstadoPagoCompra, string> = {
+    PENDIENTE: 'Pendiente',
+    PARCIAL: 'Pago parcial',
+    VENCIDA: 'Vencida',
+    PAGADA: 'Pagada',
+    PAGADA_HISTORICA: 'Pagada (histórica)',
+    NO_APLICA: 'No aplica',
+};
+
+export const ESTADO_PAGO_CLASE: Record<EstadoPagoCompra, string> = {
+    PENDIENTE: 'bg-amber-900/40 text-amber-300 border-amber-500/40',
+    PARCIAL: 'bg-sky-900/40 text-sky-300 border-sky-500/40',
+    VENCIDA: 'bg-red-900/40 text-red-300 border-red-500/40',
+    PAGADA: 'bg-emerald-900/40 text-emerald-300 border-emerald-500/40',
+    PAGADA_HISTORICA: 'bg-slate-700 text-slate-300 border-slate-500',
+    NO_APLICA: 'bg-slate-800 text-slate-500 border-slate-600',
+};
+
+export interface PagoCompraCreate {
+    fecha: string;
+    monto: number;
+    medio_pago_id: number;
+    referencia?: string;
+    notas?: string;
+}
+
+export interface PagoCompra extends PagoCompraCreate {
+    id: number;
+    medio_pago_nombre?: string | null;
+    anulado: boolean;
+    anulado_at?: string | null;
+    created_at?: string | null;
+}
+
+export interface CompraPorPagar {
+    id: number;
+    proveedor_id: number;
+    proveedor_nombre?: string | null;
+    local_id: number;
+    tipo_documento_codigo?: string | null;
+    numero_documento?: string | null;
+    fecha_compra?: string | null;
+    fecha_vencimiento?: string | null;
+    dias_para_vencer?: number | null;
+    estado: string;
+    estado_pago: EstadoPagoCompra;
+    total_documento: number;
+    monto_pagado: number;
+    saldo: number;
+}
+
+export interface ComprasPorPagarResponse {
+    items: CompraPorPagar[];
+    totales: { adeudado: number; vencido: number; por_vencer_7d: number; cantidad: number };
 }
 
 export interface Compra {
@@ -176,6 +246,15 @@ export interface Compra {
     estado: string;
     notas?: string;
     detalles: DetalleCompraRead[];
+    total_documento?: number | null;
+    fecha_vencimiento?: string | null;
+    proveedor_nombre?: string | null;
+    tipo_documento_codigo?: string | null;
+    pago_historico?: boolean;
+    estado_pago: EstadoPagoCompra;
+    monto_pagado: number;
+    saldo: number;
+    pagos: PagoCompra[];
 }
 
 export async function getCompras(): Promise<Compra[]> {
@@ -194,7 +273,7 @@ export async function createCompra(compra: CompraCreate): Promise<Compra> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al registrar compra');
+        throw new Error(mensajeError(error.detail, 'Error al registrar compra'));
     }
     return response.json();
 }
@@ -215,7 +294,7 @@ export async function updateCompra(id: number, compra: CompraCreate): Promise<Co
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al actualizar compra');
+        throw new Error(mensajeError(error.detail, 'Error al actualizar compra'));
     }
     return response.json();
 }
@@ -227,8 +306,75 @@ export async function deleteCompra(id: number): Promise<void> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al eliminar compra');
+        throw new Error(mensajeError(error.detail, 'Error al eliminar compra'));
     }
+}
+
+async function jsonOError<T>(response: Response, mensaje: string): Promise<T> {
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(mensajeError(error.detail, mensaje));
+    }
+    return response.json();
+}
+
+export async function getComprasPorPagar(params: {
+    proveedor_id?: number;
+    estado?: EstadoPagoCompra;
+    incluir_pagadas?: boolean;
+} = {}): Promise<ComprasPorPagarResponse> {
+    const qs = new URLSearchParams();
+    if (params.proveedor_id) qs.set('proveedor_id', String(params.proveedor_id));
+    if (params.estado) qs.set('estado', params.estado);
+    if (params.incluir_pagadas) qs.set('incluir_pagadas', 'true');
+    const response = await fetch(`${API_URL}/api/compras/por-pagar${qs.toString() ? `?${qs}` : ''}`, {
+        headers: AuthService.getAuthHeaders(),
+    });
+    return jsonOError(response, 'Error al cargar compras por pagar');
+}
+
+export async function registrarPagoCompra(compraId: number, pago: PagoCompraCreate): Promise<Compra> {
+    const response = await fetch(`${API_URL}/api/compras/${compraId}/pagos`, {
+        method: 'POST',
+        headers: AuthService.getAuthHeaders(),
+        body: JSON.stringify(pago),
+    });
+    return jsonOError(response, 'Error al registrar el pago');
+}
+
+export async function anularPagoCompra(compraId: number, pagoId: number): Promise<Compra> {
+    const response = await fetch(`${API_URL}/api/compras/${compraId}/pagos/${pagoId}`, {
+        method: 'DELETE',
+        headers: AuthService.getAuthHeaders(),
+    });
+    return jsonOError(response, 'Error al anular el pago');
+}
+
+export async function reabrirPagoCompra(compraId: number): Promise<Compra> {
+    const response = await fetch(`${API_URL}/api/compras/${compraId}/reabrir-pago`, {
+        method: 'POST',
+        headers: AuthService.getAuthHeaders(),
+    });
+    return jsonOError(response, 'Error al reabrir la compra');
+}
+
+export async function actualizarCuentaPorPagar(
+    compraId: number,
+    datos: { total_documento?: number; fecha_vencimiento?: string },
+): Promise<Compra> {
+    const response = await fetch(`${API_URL}/api/compras/${compraId}/cuenta-por-pagar`, {
+        method: 'PATCH',
+        headers: AuthService.getAuthHeaders(),
+        body: JSON.stringify(datos),
+    });
+    return jsonOError(response, 'Error al actualizar la cuenta por pagar');
+}
+
+/** Fecha local YYYY-MM-DD + días (para proponer vencimientos). */
+export function sumarDias(fechaISO: string, dias: number): string {
+    const [y, m, d] = fechaISO.slice(0, 10).split('-').map(Number);
+    const f = new Date(y, m - 1, d + dias);
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
 }
 
 export async function recibirCompra(id: number): Promise<Compra> {
@@ -238,7 +384,7 @@ export async function recibirCompra(id: number): Promise<Compra> {
     });
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || 'Error al recibir compra');
+        throw new Error(mensajeError(error.detail, 'Error al recibir compra'));
     }
     return response.json();
 }

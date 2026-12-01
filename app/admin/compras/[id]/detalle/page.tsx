@@ -6,6 +6,7 @@ import { getCompra, Compra, getProveedores, Proveedor } from '@/lib/api/compras'
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import BloquePagoCompra from '@/components/compras/BloquePagoCompra';
 
 export default function DetalleCompraPage({ params }: { params: { id: string } }) {
     const router = useRouter();
@@ -137,6 +138,13 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                     )}
                 </div>
             </div>
+
+            {/* Pago al proveedor (solo facturas / notas de débito) */}
+            <BloquePagoCompra
+                compra={compra}
+                descripcion={`${proveedores[compra.proveedor_id] || `Prov #${compra.proveedor_id}`} · ${tiposDocumento[compra.tipo_documento_id] || ''} ${compra.numero_documento || ''}`}
+                onActualizada={setCompra}
+            />
 
             {/* Detalle */}
             <div className="bg-slate-800 rounded-lg p-4 md:p-6 mb-6">
