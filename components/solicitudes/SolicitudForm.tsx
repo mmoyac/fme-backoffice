@@ -1,7 +1,7 @@
 // Formulario para crear/editar solicitudes de transferencia
 
 import { SolicitudTransferencia, SolicitudTransferenciaCreate } from "../../types/solicitud";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { generarPDFSolicitudHTML } from "./generarPDFSolicitudHTML";
 import SolicitudPDFResumen from "./SolicitudPDFResumen";
 import { useAuth } from "@/lib/AuthProvider";
@@ -43,6 +43,8 @@ const SolicitudForm: React.FC<Props> = ({ solicitud, onSubmit, onCancel }) => {
   const [nota, setNota] = useState<string>(solicitud?.nota || "");
   const [requiereDelivery, setRequiereDelivery] = useState<boolean>(solicitud?.requiere_delivery ?? false);
   const [showConfirmFinalizar, setShowConfirmFinalizar] = useState(false);
+  // Referencia a ESTE formulario (no al primero que haya en la página)
+  const formRef = useRef<HTMLFormElement>(null);
   const stockMap = useStockEdicionSolicitud(items, Number(localOrigen));
 
   // Estados
@@ -151,7 +153,7 @@ const SolicitudForm: React.FC<Props> = ({ solicitud, onSubmit, onCancel }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
       {error && <div className="bg-red-500/10 text-red-400 px-3 py-2 rounded mb-2 text-sm">{error}</div>}
       {/* Mostrar campos de local origen/destino solo al crear */}
       {!solicitud && (
@@ -253,29 +255,31 @@ const SolicitudForm: React.FC<Props> = ({ solicitud, onSubmit, onCancel }) => {
         {/* Tabla de productos en edición EN_PROCESO */}
         {solicitud && estadoActual === ESTADO_EN_PROCESO ? (
           <table className="min-w-full bg-slate-700 rounded">
-            <thead>
+            {/* Encabezado fijo al desplazarse dentro del modal */}
+            <thead className="sticky top-0 z-10 bg-slate-600">
               <tr>
-                <th className="px-2 py-1 text-xs text-gray-300">Producto</th>
-                <th className="px-2 py-1 text-xs text-gray-300">Cantidad solicitada</th>
-                <th className="px-2 py-1 text-xs text-gray-300">Stock actual</th>
-                {esLocalOrigen && <th className="px-2 py-1 text-xs text-green-300">Cantidad aprobada</th>}
+                <th className="px-1 sm:px-2 py-2 text-xs text-gray-300 text-left">Producto</th>
+                <th className="px-1 sm:px-2 py-2 text-xs text-gray-300 text-center"><span className="sm:hidden">Sol.</span><span className="hidden sm:inline">Solicitada</span></th>
+                <th className="px-1 sm:px-2 py-2 text-xs text-gray-300 text-center">Stock</th>
+                {esLocalOrigen && <th className="px-1 sm:px-2 py-2 text-xs text-green-300 text-center"><span className="sm:hidden">Aprob.</span><span className="hidden sm:inline">Aprobada</span></th>}
               </tr>
             </thead>
             <tbody>
               {items.map((item, idx) => {
                 const stock = stockMap[item.producto_id];
                 return (
-                  <tr key={idx}>
-                    <td className="px-2 py-1 text-gray-200">{productos.find(p => p.id === item.producto_id)?.nombre || item.producto_id}</td>
-                    <td className="px-2 py-1 text-gray-200 text-center">{item.cantidad_solicitada}</td>
-                    <td className="px-2 py-1 text-blue-300 text-center">{typeof stock === 'number' ? stock : '-'}</td>
+                  <tr key={idx} className="border-t border-slate-600/60">
+                    <td className="px-1 sm:px-2 py-1 text-gray-200 text-sm sm:text-base">{productos.find(p => p.id === item.producto_id)?.nombre || item.producto_id}</td>
+                    <td className="px-1 sm:px-2 py-1 text-gray-200 text-center">{item.cantidad_solicitada}</td>
+                    <td className="px-1 sm:px-2 py-1 text-blue-300 text-center">{typeof stock === 'number' ? stock : '-'}</td>
                     {esLocalOrigen && (
-                      <td className="px-2 py-1">
+                      <td className="px-1 sm:px-2 py-1 text-center">
                         <input
                           type="number"
                           min={0}
-                          className="w-24 bg-slate-700 border border-slate-600 rounded px-2 py-1 text-green-300"
-                          placeholder="Cantidad aprobada"
+                          className="w-14 sm:w-24 bg-slate-800 border border-slate-600 rounded px-2 py-1 text-green-300 text-center"
+                          placeholder="0"
+                          aria-label={`Cantidad aprobada de ${productos.find(p => p.id === item.producto_id)?.nombre || item.producto_id}`}
                           value={item.cantidad_aprobada ?? ""}
                           onChange={e => {
                             const val = Number(e.target.value);
@@ -346,7 +350,8 @@ const SolicitudForm: React.FC<Props> = ({ solicitud, onSubmit, onCancel }) => {
           </div>
         )}
       </div>
-      <div className="flex justify-end gap-2 mt-6 items-center">
+      {/* Pie fijo: los botones quedan visibles aunque la lista sea larga */}
+      <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-slate-800 border-t border-slate-700 flex flex-wrap justify-end gap-2 items-center">
         {/* Botón PDF si está finalizada */}
         {solicitud && estadoActual === ESTADO_FINALIZADO && (
           <button
@@ -420,9 +425,10 @@ const SolicitudForm: React.FC<Props> = ({ solicitud, onSubmit, onCancel }) => {
                 onClick={async () => {
                   setShowConfirmFinalizar(false);
                   setEstado(ESTADO_FINALIZADO ?? null);
-                  // Disparar submit para guardar y finalizar
+                  // Disparar el submit de este formulario para guardar y finalizar
+                  // (tras el re-render, para que handleSubmit vea el estado FINALIZADO)
                   setTimeout(() => {
-                    document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                    formRef.current?.requestSubmit();
                   }, 100);
                 }}
               >

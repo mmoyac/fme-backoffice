@@ -384,17 +384,25 @@ export default function SolicitudesTable() {
 
       {/* Modal de edición */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-800 rounded-lg p-6 max-w-lg w-full shadow-xl border border-slate-700 relative">
-            <button className="absolute top-2 right-2 text-gray-400 hover:text-white" onClick={() => { setModalOpen(false); setEditing(null); }}>✕</button>
-            <h2 className="text-xl font-bold text-white mb-4">
-              {editing ? 'Editar Solicitud' : 'Nueva Solicitud'}
-            </h2>
-            <SolicitudForm
-              solicitud={editing}
-              onSubmit={editing ? (data) => handleUpdate(editing.solicitud_id, data) : handleCreate}
-              onCancel={() => { setModalOpen(false); setEditing(null); }}
-            />
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4 z-50">
+          {/* Alto máximo + scroll interno: con muchos productos el título y los botones siguen visibles */}
+          <div className={`bg-slate-800 rounded-lg w-full shadow-xl border border-slate-700 relative flex flex-col max-h-[92vh] ${editing ? 'max-w-3xl' : 'max-w-lg'}`}>
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-slate-700 shrink-0">
+              <h2 className="text-xl font-bold text-white">
+                {editing ? `Editar Solicitud #${editing.solicitud_id}` : 'Nueva Solicitud'}
+              </h2>
+              <button aria-label="Cerrar" className="text-gray-400 hover:text-white text-lg px-2" onClick={() => { setModalOpen(false); setEditing(null); }}>✕</button>
+            </div>
+            {/* El padding superior va dentro del contenido para que el encabezado fijo de la tabla quede pegado arriba */}
+            <div className="overflow-y-auto px-4 sm:px-6" data-testid="modal-solicitud-scroll">
+              <div className="pt-4">
+                <SolicitudForm
+                  solicitud={editing}
+                  onSubmit={editing ? (data) => handleUpdate(editing.solicitud_id, data) : handleCreate}
+                  onCancel={() => { setModalOpen(false); setEditing(null); }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
