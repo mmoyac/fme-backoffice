@@ -14,6 +14,7 @@ export default function ProveedoresPage() {
     // Modal state
     const [modalOpen, setModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [guardando, setGuardando] = useState(false);
     const [formData, setFormData] = useState<ProveedorCreate>({
         nombre: '',
         rut: '',
@@ -29,9 +30,18 @@ export default function ProveedoresPage() {
         loadData();
     }, []);
 
-    async function loadData() {
+    // Cerrar el modal con Escape (salvo mientras guarda)
+    useEffect(() => {
+        if (!modalOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !guardando) setModalOpen(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [modalOpen, guardando]);
+
+    // `silencioso`: recarga la lista sin reemplazar la pantalla por "Cargando..." (tras guardar)
+    async function loadData(silencioso = false) {
         try {
-            setLoading(true);
+            if (!silencioso) setLoading(true);
             const [proveedoresData, tiposData] = await Promise.all([
                 getProveedores(),
                 getTiposProveedor()
@@ -80,16 +90,20 @@ export default function ProveedoresPage() {
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
+        if (guardando) return;
+        setGuardando(true);
         try {
             if (editingId) {
                 await updateProveedor(editingId, formData);
             } else {
                 await createProveedor(formData);
             }
-            await loadData();
             setModalOpen(false);
+            await loadData(true);
         } catch (err: any) {
-            alert(err.message);
+            alert(err.message || 'Error al guardar el proveedor');
+        } finally {
+            setGuardando(false);
         }
     }
 
@@ -174,8 +188,16 @@ export default function ProveedoresPage() {
 
             {/* Modal */}
             {modalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-                    <div className="bg-slate-800 rounded-lg p-6 max-w-lg w-full shadow-xl border border-slate-700">
+                <div
+                    className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center p-4 z-50 overflow-y-auto"
+                    onClick={() => { if (!guardando) setModalOpen(false); }}
+                >
+                    <div
+                        className="bg-slate-800 rounded-lg p-6 max-w-lg w-full shadow-xl border border-slate-700 my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                        onClick={(e) => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                    >
                         <h2 className="text-xl font-bold text-white mb-4">
                             {editingId ? 'Editar Proveedor' : 'Nuevo Proveedor'}
                         </h2>
@@ -277,15 +299,17 @@ export default function ProveedoresPage() {
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(false)}
-                                    className="px-4 py-2 rounded text-gray-300 hover:bg-slate-700"
+                                    disabled={guardando}
+                                    className="px-4 py-2 rounded text-gray-300 hover:bg-slate-700 disabled:opacity-50"
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 rounded bg-primary hover:bg-primary-dark text-slate-900 font-bold"
+                                    disabled={guardando}
+                                    className="px-4 py-2 rounded bg-primary hover:bg-primary-dark text-slate-900 font-bold disabled:opacity-50"
                                 >
-                                    {editingId ? 'Actualizar' : 'Crear'}
+                                    {guardando ? 'Guardando...' : editingId ? 'Actualizar' : 'Crear'}
                                 </button>
                             </div>
                         </form>

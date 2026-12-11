@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { getProveedores, Proveedor, createCompra, DetalleCompra, getCompra } from '@/lib/api/compras';
 import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
-import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
+import { getTiposDocumento, TipoDocumento, getTipos } from '@/lib/api/maestras';
+import Link from 'next/link';
 import { useCuentaPorPagarForm, CuentaPorPagarCampos } from '@/components/compras/CuentaPorPagarCampos';
 import { useAuth } from '@/lib/AuthProvider';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
@@ -81,7 +82,15 @@ export default function NuevaCompraPage() {
                 alert('Error al cargar productos');
             }
 
-            const prodsActivos = prods.filter(p => p.activo);
+            // Los productos que manejan stock solo se compran con una orden de compra
+            // (add-ordenes-de-compra): aquí solo quedan los operacionales (arriendo, luz, HH...)
+            let tiposSinStock = new Set<number>();
+            try {
+                tiposSinStock = new Set((await getTipos()).filter(t => !t.afecta_inventario).map(t => t.id));
+            } catch (err) {
+                console.error('Error cargando tipos de producto:', err);
+            }
+            const prodsActivos = prods.filter(p => p.activo && tiposSinStock.has(p.tipo_producto_id));
             setProveedores(provs.filter(p => p.activo));
             setLocales(locs.filter(l => l.activo));
             setProductos(prodsActivos);
@@ -107,7 +116,7 @@ export default function NuevaCompraPage() {
                     })));
                     const omitidos = original.detalles.length - copiados.length;
                     if (omitidos > 0) {
-                        alert(`${omitidos} producto(s) de la compra original no se copiaron porque ya no están activos.`);
+                        alert(`${omitidos} producto(s) de la compra original no se copiaron: ya no están activos o manejan stock (esos se compran con una orden de compra).`);
                     }
                 } catch (err) {
                     console.error('Error copiando compra:', err);
@@ -221,7 +230,13 @@ export default function NuevaCompraPage() {
 
     return (
         <div className="max-w-5xl">
-            <h1 className="text-2xl md:text-3xl font-bold text-white mb-6">Nueva Compra</h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-white mb-4">Compra sin orden de compra</h1>
+            <div className="bg-blue-900/30 border border-blue-700 text-blue-100 rounded-lg p-3 mb-6 text-sm">
+                Aquí solo se registran compras de productos que no manejan stock (arriendo, electricidad, servicios...).
+                La mercadería e insumos se piden con una{' '}
+                <Link href="/admin/compras/ordenes/nueva" className="underline font-semibold">orden de compra</Link>
+                {' '}y entran al stock cuando el local la recibe.
+            </div>
             {compraOrigenId && (
                 <div className="mb-6 bg-blue-900/30 border border-blue-500 text-blue-200 px-4 py-3 rounded text-sm">
                     📋 Copiada de la compra #{compraOrigenId}. Revise fecha, N° de documento, cantidades y precios antes de guardar.

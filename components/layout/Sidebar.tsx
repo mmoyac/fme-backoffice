@@ -65,10 +65,13 @@ export default function Sidebar({ isOpen = true, onClose, collapsed = false, onT
             ))
           ) : (
             (() => {
-              const exactMatch = menuItems.some(m => pathname === m.href);
+              // Activo = el ítem cuyo href coincide con la ruta de forma más específica
+              // (ej. en /admin/compras/ordenes/5 gana "Órdenes de compra" y no "Compras")
+              const activoHref = menuItems
+                .filter(m => pathname === m.href || (pathname?.startsWith(m.href + '/') ?? false))
+                .reduce<string | null>((mejor, m) => (!mejor || m.href.length > mejor.length ? m.href : mejor), null);
               return menuItems.map((item) => {
-              const isActive = pathname === item.href ||
-                (!exactMatch && (pathname?.startsWith(item.href + '/') ?? false));
+              const isActive = item.href === activoHref;
               return (
                 <Link
                   key={item.href}

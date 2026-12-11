@@ -7,6 +7,7 @@ import { getLocales, Local } from '@/lib/api/locales';
 import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
 import BloquePagoCompra from '@/components/compras/BloquePagoCompra';
+import BloqueConciliacionOC from '@/components/compras/BloqueConciliacionOC';
 
 export default function DetalleCompraPage({ params }: { params: { id: string } }) {
     const router = useRouter();
@@ -138,6 +139,9 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                     )}
                 </div>
             </div>
+
+            {/* Factura vs orden de compra (solo compras que vienen de una OC) */}
+            <BloqueConciliacionOC compra={compra} onActualizada={setCompra} />
 
             {/* Pago al proveedor (solo facturas / notas de débito) */}
             <BloquePagoCompra

@@ -255,6 +255,14 @@ export interface Compra {
     monto_pagado: number;
     saldo: number;
     pagos: PagoCompra[];
+    // Orden de compra de origen y conciliación de la factura (add-ordenes-de-compra)
+    orden_compra_id?: number | null;
+    orden_compra_codigo?: string | null;
+    estado_conciliacion?: 'PENDIENTE_FACTURA' | 'CON_DIFERENCIA' | 'CONCILIADA' | null;
+    diferencia_oc?: number | null;
+    factura_registrada_at?: string | null;
+    conciliacion_nota?: string | null;
+    conciliada_at?: string | null;
 }
 
 export async function getCompras(): Promise<Compra[]> {
@@ -331,6 +339,47 @@ export async function getComprasPorPagar(params: {
         headers: AuthService.getAuthHeaders(),
     });
     return jsonOError(response, 'Error al cargar compras por pagar');
+}
+
+// Exportar a Excel las compras por pagar que se ven en pantalla (ids ya filtrados en el backoffice)
+export async function descargarComprasPorPagarExcel(ids: number[]): Promise<void> {
+    const res = await fetch(`${API_URL}/api/compras/por-pagar/excel`, {
+        method: 'POST',
+        headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) throw new Error('Error al exportar compras por pagar a Excel');
+    const disp = res.headers.get('Content-Disposition') || '';
+    const nombre = /filename="?([^"]+)"?/.exec(disp)?.[1] || 'compras_por_pagar.xlsx';
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+// Exportar a Excel las compras que se ven en pantalla (ids ya filtrados en el backoffice):
+// hoja "Compras" (cabeceras) y hoja "Detalle" (productos)
+export async function descargarComprasExcel(ids: number[]): Promise<void> {
+    const res = await fetch(`${API_URL}/api/compras/excel`, {
+        method: 'POST',
+        headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) throw new Error('Error al exportar compras a Excel');
+    const disp = res.headers.get('Content-Disposition') || '';
+    const nombre = /filename="?([^"]+)"?/.exec(disp)?.[1] || 'compras.xlsx';
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 }
 
 export async function registrarPagoCompra(compraId: number, pago: PagoCompraCreate): Promise<Compra> {

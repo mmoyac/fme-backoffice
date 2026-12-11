@@ -2,13 +2,17 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { getCompras, Compra, deleteCompra, recibirCompra } from '@/lib/api/compras';
+import { getCompras, Compra, deleteCompra, recibirCompra, descargarComprasExcel } from '@/lib/api/compras';
 import { getProveedores, Proveedor } from '@/lib/api/compras';
 import { getLocales, Local } from '@/lib/api/locales';
 import DataList, { type Columna } from '@/components/ui/DataList';
 import PageHeader from '@/components/ui/PageHeader';
+import { useAuth } from '@/lib/AuthProvider';
+import { esAdmin } from '@/lib/alcanceLocal';
+import { filtroInputCls } from '@/components/ui/filtros';
+import { ConciliacionBadge } from '@/components/compras/BloqueConciliacionOC';
 
-const inputCls = 'bg-slate-800 border border-slate-600 rounded px-3 py-2 text-white text-sm';
+const inputCls = filtroInputCls;
 
 export default function ComprasPage() {
     const [compras, setCompras] = useState<Compra[]>([]);
@@ -25,7 +29,10 @@ export default function ComprasPage() {
     const [fechaDesde, setFechaDesde] = useState('');
     const [fechaHasta, setFechaHasta] = useState('');
 
-    const hayFiltros = !!(busqueda || filtroProveedor || filtroLocal || filtroEstado || fechaDesde || fechaHasta);
+    const { user } = useAuth();
+    const puedeCorregirRecibidas = esAdmin(user);
+
+    const hayFiltros =!!(busqueda || filtroProveedor || filtroLocal || filtroEstado || fechaDesde || fechaHasta);
     const limpiarFiltros = () => {
         setBusqueda(''); setFiltroProveedor(''); setFiltroLocal('');
         setFiltroEstado(''); setFechaDesde(''); setFechaHasta('');
@@ -58,6 +65,18 @@ export default function ComprasPage() {
         [compras]
     );
     const totalFiltrado = comprasFiltradas.reduce((s, c) => s + (c.monto_total || 0), 0);
+
+    const [exportando, setExportando] = useState(false);
+    const handleExportar = async () => {
+        setExportando(true);
+        try {
+            await descargarComprasExcel(comprasFiltradas.map(c => c.id));
+        } catch (err: any) {
+            alert(err.message || 'Error al exportar');
+        } finally {
+            setExportando(false);
+        }
+    };
 
     useEffect(() => {
         loadData();
@@ -177,6 +196,15 @@ export default function ComprasPage() {
                     </button>
                 </>
             )}
+            {compra.estado === 'RECIBIDA' && puedeCorregirRecibidas && (
+                <Link
+                    href={`/admin/compras/${compra.id}`}
+                    className="text-yellow-400 hover:text-yellow-300 font-medium text-sm transition-colors whitespace-nowrap"
+                    title="Corregir cantidades (ajusta el stock por la diferencia)"
+                >
+                    ✏️ Corregir cantidades
+                </Link>
+            )}
         </div>
     );
 
@@ -189,9 +217,21 @@ export default function ComprasPage() {
         { header: 'Fecha', className: 'w-[10%]', cell: (c) => <span className="text-gray-300">{new Date(c.fecha_compra).toLocaleDateString()}</span> },
         { header: 'Proveedor', className: 'w-[18%]', cell: (c) => <span className="text-white font-medium" title={nombreProveedor(c)}>{nombreProveedor(c)}</span> },
         { header: 'Local', className: 'w-[11%]', cell: (c) => <span className="text-gray-300">{nombreLocal(c)}</span> },
-        { header: 'Documento', className: 'w-[14%]', cell: (c) => <span className="text-gray-300" title={documento(c)}>{documento(c)}</span> },
+        { header: 'Documento', className: 'w-[14%]', cell: (c) => (
+            <div className="min-w-0">
+                <span className="text-gray-300 block truncate" title={documento(c)}>{documento(c)}</span>
+                {c.orden_compra_codigo && (
+                    <Link href={`/admin/compras/ordenes/${c.orden_compra_id}`} className="text-xs text-primary hover:underline">{c.orden_compra_codigo}</Link>
+                )}
+            </div>
+        ) },
         { header: 'Monto Total', className: 'w-[11%] text-right', sinTruncar: true, cell: (c) => <span className="text-white font-mono">${c.monto_total.toLocaleString('es-CL')}</span> },
-        { header: 'Estado', className: 'w-[10%] text-center', sinTruncar: true, cell: (c) => estadoBadge(c.estado) },
+        { header: 'Estado', className: 'w-[10%] text-center', sinTruncar: true, cell: (c) => (
+            <div className="flex flex-col items-center gap-1">
+                {estadoBadge(c.estado)}
+                <ConciliacionBadge estado={c.estado_conciliacion} diferencia={c.diferencia_oc} />
+            </div>
+        ) },
         { header: 'Acciones', className: 'w-[19%] text-right', sinTruncar: true, cell: acciones },
     ];
 
@@ -201,6 +241,20 @@ export default function ComprasPage() {
                 title="Compras"
                 actions={
                     <>
+                        <button
+                            onClick={handleExportar}
+                            disabled={exportando || comprasFiltradas.length === 0}
+                            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold px-6 py-2 rounded-lg transition-colors text-center"
+                            title="Exporta las compras que se ven con los filtros actuales, con su detalle de productos"
+                        >
+                            {exportando ? 'Exportando...' : 'Exportar a Excel'}
+                        </button>
+                        <Link
+                            href="/admin/compras/ordenes"
+                            className="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-2 rounded-lg transition-colors text-center"
+                        >
+                            Órdenes de compra
+                        </Link>
                         <Link
                             href="/admin/compras/proveedores"
                             className="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-2 rounded-lg transition-colors text-center"
@@ -211,7 +265,7 @@ export default function ComprasPage() {
                             href="/admin/compras/nuevo"
                             className="bg-primary hover:bg-primary-dark text-slate-900 font-semibold px-6 py-2 rounded-lg transition-colors text-center"
                         >
-                            + Nueva Compra
+                            + Compra sin OC
                         </Link>
                     </>
                 }
@@ -279,6 +333,8 @@ export default function ComprasPage() {
                             <div className="text-right shrink-0 space-y-1">
                                 <div className="text-lg font-bold text-white font-mono">${c.monto_total.toLocaleString('es-CL')}</div>
                                 {estadoBadge(c.estado)}
+                                <div><ConciliacionBadge estado={c.estado_conciliacion} diferencia={c.diferencia_oc} /></div>
+                                {c.orden_compra_codigo && <div className="text-xs text-primary">{c.orden_compra_codigo}</div>}
                             </div>
                         </div>
                         <div className="pt-2 border-t border-slate-700">{acciones(c)}</div>

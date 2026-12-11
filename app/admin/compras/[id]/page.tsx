@@ -8,6 +8,7 @@ import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
 import { useCuentaPorPagarForm, CuentaPorPagarCampos } from '@/components/compras/CuentaPorPagarCampos';
 import { useAuth } from '@/lib/AuthProvider';
+import { esAdmin } from '@/lib/alcanceLocal';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
 export default function EditarCompraPage({ params }: { params: { id: string } }) {
@@ -31,6 +32,9 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
     const [notas, setNotas] = useState('');
     const [detalles, setDetalles] = useState<DetalleCompra[]>([]);
     const [cxpInicial, setCxpInicial] = useState<{ total?: number | null; vencimiento?: string | null }>({});
+    // Compra RECIBIDA: solo un admin puede corregir cantidades; el backend ajusta el stock por la diferencia
+    const [recibida, setRecibida] = useState(false);
+    const [cantidadesOriginales, setCantidadesOriginales] = useState<Record<number, number>>({});
 
     // Current line being added
     const [selectedProducto, setSelectedProducto] = useState<number>(0);
@@ -75,11 +79,8 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
     async function loadCompra() {
         try {
             const data = await getCompra(id);
-            if (data.estado === 'RECIBIDA') {
-                alert('Esta compra ya fue recibida y no se puede editar.');
-                router.push('/admin/compras');
-                return;
-            }
+            setRecibida(data.estado === 'RECIBIDA');
+            setCantidadesOriginales(Object.fromEntries(data.detalles.map(d => [d.producto_id, Number(d.cantidad)])));
 
             setProveedorId(data.proveedor_id);
             setLocalId(data.local_id);
@@ -134,6 +135,22 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
         setDetalles(detalles.filter((_, i) => i !== index));
     }
 
+    function cambiarCantidad(index: number, valor: string) {
+        setDetalles(detalles.map((d, i) => i === index ? { ...d, cantidad: valor === '' ? 0 : parseFloat(valor) } : d));
+    }
+
+    const cantidadEditable = (det: DetalleCompra, idx: number, className: string) => (
+        <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            className={className}
+            value={det.cantidad || ''}
+            onChange={(e) => cambiarCantidad(idx, e.target.value)}
+        />
+    );
+
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
 
@@ -151,6 +168,21 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
         if (errorCxp) {
             alert(errorCxp);
             return;
+        }
+
+        if (recibida) {
+            if (detalles.some(d => !(d.cantidad > 0))) {
+                alert('Las cantidades deben ser mayores que cero');
+                return;
+            }
+            const cambios = detalles
+                .filter(d => d.cantidad !== cantidadesOriginales[d.producto_id])
+                .map(d => `• ${productos.find(p => p.id === d.producto_id)?.nombre ?? `Producto #${d.producto_id}`}: ${cantidadesOriginales[d.producto_id]} → ${d.cantidad}`);
+            if (cambios.length === 0) {
+                alert('No cambiaste ninguna cantidad');
+                return;
+            }
+            if (!confirm(`La compra ya fue recibida. Se ajustará el stock del local por la diferencia:\n\n${cambios.join('\n')}\n\n¿Continuar?`)) return;
         }
 
         try {
@@ -191,15 +223,38 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
         );
     }
 
+    if (recibida && !esAdmin(user)) {
+        return (
+            <div className="max-w-5xl space-y-4">
+                <h1 className="text-2xl md:text-3xl font-bold text-white">Compra #{id}</h1>
+                <div className="bg-slate-800 rounded-lg p-4 text-gray-300">
+                    Esta compra ya fue recibida. Solo un administrador puede corregir sus cantidades.
+                </div>
+                <button type="button" onClick={() => router.push('/admin/compras')} className="px-6 py-2 rounded text-gray-300 hover:bg-slate-700">
+                    Volver
+                </button>
+            </div>
+        );
+    }
+
     return (
         <div className="max-w-5xl">
-            <h1 className="text-2xl md:text-3xl font-bold text-white mb-6">Editar Compra #{id}</h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-white mb-6">
+                {recibida ? `Corregir cantidades · Compra #${id}` : `Editar Compra #${id}`}
+            </h1>
+            {recibida && (
+                <div className="bg-yellow-900/30 border border-yellow-600 text-yellow-200 rounded-lg px-4 py-3 mb-6 text-sm">
+                    Esta compra ya fue <b>recibida</b>. Solo se pueden cambiar las cantidades: el stock del local se ajusta
+                    por la diferencia y queda registrado en el historial de inventario. El resto de los datos no se puede modificar.
+                </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Cabecera */}
                 <div className="bg-slate-800 rounded-lg p-4 md:p-6">
                     <h2 className="text-xl font-bold text-white mb-4">Información General</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <fieldset disabled={recibida} className="contents disabled:[&_*]:opacity-60">
                         <div>
                             <label className="block text-sm text-gray-300 mb-1">Proveedor *</label>
                             <select
@@ -269,11 +324,13 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                 onChange={(e) => setNotas(e.target.value)}
                             />
                         </div>
+                        </fieldset>
                         <CuentaPorPagarCampos form={cxpForm} />
                     </div>
                 </div>
 
-                {/* Agregar Productos */}
+                {/* Agregar Productos (no en una compra recibida: solo se corrigen cantidades) */}
+                {!recibida && (
                 <div className="bg-slate-800 rounded-lg p-4 md:p-6">
                     <h2 className="text-xl font-bold text-white mb-4">Agregar Productos</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
@@ -315,6 +372,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                         + Agregar
                     </button>
                 </div>
+                )}
 
                 {/* Lista de Productos */}
                 {detalles.length > 0 && (
@@ -338,7 +396,11 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                     return (
                                         <tr key={idx}>
                                             <td className="px-4 py-2 text-sm text-white">{producto?.nombre}</td>
-                                            <td className="px-4 py-2 text-sm text-gray-300 text-right">{det.cantidad}</td>
+                                            <td className="px-4 py-2 text-sm text-gray-300 text-right">
+                                                {recibida
+                                                    ? cantidadEditable(det, idx, 'w-28 bg-slate-700 border border-yellow-600 rounded px-2 py-1 text-white text-right')
+                                                    : det.cantidad}
+                                            </td>
                                             <td className="px-4 py-2 text-sm text-gray-300 text-right font-mono">
                                                 ${det.precio_unitario.toLocaleString('es-CL')}
                                             </td>
@@ -346,6 +408,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                                 ${subtotal.toLocaleString('es-CL')}
                                             </td>
                                             <td className="px-4 py-2 text-center">
+                                                {!recibida && (
                                                 <button
                                                     type="button"
                                                     onClick={() => eliminarDetalle(idx)}
@@ -353,6 +416,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                                 >
                                                     🗑️
                                                 </button>
+                                                )}
                                             </td>
                                         </tr>
                                     );
@@ -378,6 +442,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                     <li key={idx} className="bg-slate-700/60 rounded-lg p-3 space-y-1">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="text-white font-medium break-words min-w-0">{producto?.nombre}</div>
+                                            {!recibida && (
                                             <button
                                                 type="button"
                                                 onClick={() => eliminarDetalle(idx)}
@@ -385,9 +450,12 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                                             >
                                                 🗑️
                                             </button>
+                                            )}
                                         </div>
-                                        <div className="text-sm text-gray-300">
-                                            Cantidad: {det.cantidad}
+                                        <div className="text-sm text-gray-300 flex items-center gap-2">
+                                            Cantidad: {recibida
+                                                ? cantidadEditable(det, idx, 'w-28 bg-slate-700 border border-yellow-600 rounded px-2 py-1 text-white text-right')
+                                                : det.cantidad}
                                         </div>
                                         <div className="flex justify-between text-sm">
                                             <span className="text-gray-400">Precio unit.: <span className="font-mono text-gray-300">${det.precio_unitario.toLocaleString('es-CL')}</span></span>
@@ -418,7 +486,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
                         disabled={submitting || detalles.length === 0}
                         className="px-6 py-2 rounded bg-primary hover:bg-primary-dark text-slate-900 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {submitting ? 'Guardando...' : 'Actualizar Compra'}
+                        {submitting ? 'Guardando...' : recibida ? 'Guardar corrección' : 'Actualizar Compra'}
                     </button>
                 </div>
             </form>

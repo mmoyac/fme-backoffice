@@ -1,10 +1,13 @@
 'use client';
 // Pestaña "Compras por pagar" de /admin/facturas (change add-cuentas-por-pagar-compras).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getLocales, Local } from '@/lib/api/locales';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 import Link from 'next/link';
 import DataList, { Columna } from '@/components/ui/DataList';
 import {
   getComprasPorPagar,
+  descargarComprasPorPagarExcel,
   getProveedores,
   CompraPorPagar,
   ComprasPorPagarResponse,
@@ -26,6 +29,23 @@ const FILTROS_ESTADO: { value: '' | EstadoPagoCompra; label: string }[] = [
   { value: 'PAGADA_HISTORICA', label: 'Pagadas (históricas)' },
 ];
 
+type PlazoVencimiento = '' | 'HOY' | '7' | '30' | 'SIN_FECHA';
+const FILTROS_PLAZO: { value: PlazoVencimiento; label: string }[] = [
+  { value: '', label: 'Cualquier vencimiento' },
+  { value: 'HOY', label: 'Vence hoy' },
+  { value: '7', label: 'Vence en 7 días o menos' },
+  { value: '30', label: 'Vence en 30 días o menos' },
+  { value: 'SIN_FECHA', label: 'Sin fecha de vencimiento' },
+];
+
+function cumplePlazo(c: CompraPorPagar, plazo: PlazoVencimiento) {
+  if (!plazo) return true;
+  if (plazo === 'SIN_FECHA') return !c.fecha_vencimiento;
+  if (c.dias_para_vencer == null || c.dias_para_vencer < 0) return false; // las vencidas se filtran por Estado
+  if (plazo === 'HOY') return c.dias_para_vencer === 0;
+  return c.dias_para_vencer <= Number(plazo);
+}
+
 function venceTexto(c: CompraPorPagar) {
   if (c.saldo <= 0 || c.dias_para_vencer == null) return null;
   if (c.dias_para_vencer < 0) return <span className="text-red-300">hace {-c.dias_para_vencer} d</span>;
@@ -42,6 +62,22 @@ export default function ComprasPorPagar() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pagando, setPagando] = useState<CompraPorPagar | null>(null);
+  const [locales, setLocales] = useState<Local[]>([]);
+  const [exportando, setExportando] = useState(false);
+
+  // Filtros en cliente (sobre lo que devuelve el backend con proveedor/estado)
+  const [busqueda, setBusqueda] = useState('');
+  const [localId, setLocalId] = useState('');
+  const [tipoDoc, setTipoDoc] = useState('');
+  const [plazo, setPlazo] = useState<PlazoVencimiento>('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+
+  const hayFiltros = !!(busqueda || proveedorId || estado || incluirPagadas || localId || tipoDoc || plazo || fechaDesde || fechaHasta);
+  const limpiarFiltros = () => {
+    setBusqueda(''); setProveedorId(0); setEstado(''); setIncluirPagadas(false);
+    setLocalId(''); setTipoDoc(''); setPlazo(''); setFechaDesde(''); setFechaHasta('');
+  };
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -60,9 +96,42 @@ export default function ComprasPorPagar() {
   }, [proveedorId, estado, incluirPagadas]);
 
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => { getProveedores().then(setProveedores).catch(() => {}); }, []);
+  useEffect(() => {
+    getProveedores().then(setProveedores).catch(() => {});
+    getLocales().then(setLocales).catch(() => {});
+  }, []);
 
   const doc = (c: CompraPorPagar) => `${c.tipo_documento_codigo === 'ND' ? 'ND' : 'Factura'} ${c.numero_documento || 's/n'}`;
+
+  const todas = data?.items ?? [];
+  const filtradas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return todas.filter(c => {
+      const fecha = (c.fecha_compra || '').slice(0, 10);
+      if (localId && String(c.local_id) !== localId) return false;
+      if (tipoDoc && (c.tipo_documento_codigo === 'ND' ? 'ND' : 'FAC') !== tipoDoc) return false;
+      if (!cumplePlazo(c, plazo)) return false;
+      if (fechaDesde && fecha < fechaDesde) return false;
+      if (fechaHasta && fecha > fechaHasta) return false;
+      if (q) {
+        const texto = [`#${c.id}`, c.proveedor_nombre, c.numero_documento].filter(Boolean).join(' ').toLowerCase();
+        if (!texto.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [todas, busqueda, localId, tipoDoc, plazo, fechaDesde, fechaHasta]);
+  const saldoFiltrado = filtradas.reduce((s, c) => s + (c.saldo || 0), 0);
+
+  const exportar = async () => {
+    try {
+      setExportando(true);
+      await descargarComprasPorPagarExcel(filtradas.map(c => c.id));
+    } catch (err: any) {
+      alert(err.message || 'Error al exportar');
+    } finally {
+      setExportando(false);
+    }
+  };
 
   const acciones = (c: CompraPorPagar) => (
     <div className="flex justify-end gap-2" onClick={e => e.stopPropagation()}>
@@ -107,7 +176,7 @@ export default function ComprasPorPagar() {
   );
 
   const t = data?.totales;
-  const select = 'bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm';
+  const select = filtroInputCls;
 
   return (
     <div className="md:p-6 space-y-6">
@@ -116,7 +185,16 @@ export default function ComprasPorPagar() {
           <h1 className="text-2xl font-bold text-white">Facturas de compra por pagar</h1>
           <p className="text-slate-400 text-sm mt-1">Deuda con proveedores por facturas y notas de débito</p>
         </div>
-        <button onClick={cargar} className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition-colors">Actualizar</button>
+        <div className="flex gap-2">
+          <button
+            onClick={exportar}
+            disabled={exportando || filtradas.length === 0}
+            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+          >
+            {exportando ? 'Exportando...' : 'Exportar a Excel'}
+          </button>
+          <button onClick={cargar} className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition-colors">Actualizar</button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totales-por-pagar">
@@ -126,7 +204,14 @@ export default function ComprasPorPagar() {
         <div className="bg-slate-800 rounded-lg p-3"><p className="text-xs text-slate-400">Facturas</p><p className="text-xl font-bold text-white">{t?.cantidad ?? '-'}</p></div>
       </div>
 
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+      <div className={filtroFilaCls}>
+        <input
+          type="text"
+          placeholder="Buscar por N°, proveedor o documento..."
+          className={`${filtroInputCls} w-full sm:w-72`}
+          value={busqueda}
+          onChange={e => setBusqueda(e.target.value)}
+        />
         <select aria-label="Proveedor" className={select} value={proveedorId} onChange={e => setProveedorId(Number(e.target.value))}>
           <option value={0}>Todos los proveedores</option>
           {proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -140,12 +225,41 @@ export default function ComprasPorPagar() {
             Incluir pagadas
           </label>
         )}
+        <select aria-label="Local" className={select} value={localId} onChange={e => setLocalId(e.target.value)}>
+          <option value="">Todos los locales</option>
+          {locales.filter(l => l.activo !== false).map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+        </select>
+        <select aria-label="Tipo de documento" className={select} value={tipoDoc} onChange={e => setTipoDoc(e.target.value)}>
+          <option value="">Facturas y notas de débito</option>
+          <option value="FAC">Solo facturas</option>
+          <option value="ND">Solo notas de débito</option>
+        </select>
+        <select aria-label="Vencimiento" className={select} value={plazo} onChange={e => setPlazo(e.target.value as PlazoVencimiento)}>
+          {FILTROS_PLAZO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+        </select>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Compra desde
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Hasta
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
+        </label>
+        {hayFiltros && (
+          <button type="button" onClick={limpiarFiltros} className={limpiarFiltrosCls}>
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+
+      <div className="text-sm text-gray-400 -mt-3">
+        {filtradas.length} de {todas.length} documentos · Saldo: <span className="text-amber-300 font-mono">{pesos(saldoFiltrado)}</span>
       </div>
 
       {error && <div className="rounded border border-red-500 bg-red-900/20 px-3 py-2 text-sm text-red-200">{error}</div>}
 
       <DataList
-        items={data?.items ?? []}
+        items={filtradas}
         columns={columnas}
         card={card}
         getKey={c => c.id}
