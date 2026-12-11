@@ -163,7 +163,7 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
 
       {/* Overlay para pantalla */}
       <div className="no-print fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full transform transition-all">
+        <div className="tema-fijo bg-white rounded-2xl shadow-2xl max-w-md w-full transform transition-all">
           {/* Header del modal */}
           <div className="bg-gradient-to-r from-green-500 to-emerald-600 text-white p-6 rounded-t-2xl text-center">
             <div className="text-4xl mb-2">🎉</div>

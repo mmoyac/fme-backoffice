@@ -6,6 +6,7 @@ import { type Producto } from '@/lib/api/productos';
 import { type Local } from '@/lib/api/locales';
 import { ajusteMerma, type Inventario } from '@/lib/api/inventario';
 import { revalidarInventario, useInventarios, useLocales, useProductos } from '@/lib/hooks/catalogos';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 
 const SIN_DATOS: never[] = [];
 
@@ -127,8 +128,48 @@ export function ExistenciasTab({ localPropio = null, filtroCompartido = FILTRO_V
 
   return (
     <div>
-      {/* Leyenda de semáforo y filtros */}
-      <div className="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      {/* Filtros (mismo estándar que Compras: fila a la izquierda, búsqueda primero) */}
+      <div className={`mb-4 ${filtroFilaCls}`}>
+        <input
+          type="text"
+          className={`${filtroInputCls} w-full sm:w-72`}
+          placeholder="Buscar producto o SKU..."
+          value={filtro}
+          onChange={e => setFiltro(e.target.value)}
+        />
+        {mostrarSelector && (
+          <select
+            value={localSel}
+            onChange={e => setLocalSel(Number(e.target.value))}
+            className={filtroInputCls}
+            aria-label="Local"
+          >
+            <option value={0}>Todos los locales</option>
+            {localesFisicos.map(l => (
+              <option key={l.id} value={l.id}>{l.nombre}</option>
+            ))}
+          </select>
+        )}
+        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={soloNoVerde}
+            onChange={e => setSoloNoVerde(e.target.checked)}
+            className="accent-yellow-400 w-4 h-4"
+          />
+          Solo mostrar alertas
+        </label>
+        {(filtro || soloNoVerde || (mostrarSelector && localSel !== 0)) && (
+          <button
+            onClick={() => { setFiltro(''); setSoloNoVerde(false); if (mostrarSelector) setLocalSel(0); }}
+            className={limpiarFiltrosCls}
+          >
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+      {/* Leyenda de semáforo */}
+      <div className="mb-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <div className="flex items-center gap-2">
             <span className="inline-block w-3 h-3 rounded-full bg-green-500 border border-slate-700"></span>
@@ -142,37 +183,6 @@ export function ExistenciasTab({ localPropio = null, filtroCompartido = FILTRO_V
             <span className="inline-block w-3 h-3 rounded-full bg-red-500 border border-slate-700"></span>
             <span className="text-sm text-gray-300">Stock Crítico</span>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-3 items-center">
-          {mostrarSelector && (
-            <select
-              value={localSel}
-              onChange={e => setLocalSel(Number(e.target.value))}
-              className="px-3 py-2 rounded-lg bg-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-primary"
-              aria-label="Local"
-            >
-              <option value={0}>Todos los locales</option>
-              {localesFisicos.map(l => (
-                <option key={l.id} value={l.id}>{l.nombre}</option>
-              ))}
-            </select>
-          )}
-          <input
-            type="text"
-            className="px-4 py-2 rounded-lg bg-slate-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary w-full max-w-xs"
-            placeholder="Buscar producto o SKU..."
-            value={filtro}
-            onChange={e => setFiltro(e.target.value)}
-          />
-          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={soloNoVerde}
-              onChange={e => setSoloNoVerde(e.target.checked)}
-              className="accent-yellow-400 w-4 h-4"
-            />
-            Solo mostrar alertas
-          </label>
         </div>
       </div>
       <div className="space-y-6">

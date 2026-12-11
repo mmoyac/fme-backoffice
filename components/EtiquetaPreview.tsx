@@ -60,7 +60,7 @@ export default function EtiquetaPreview({ etiqueta, onClose }: EtiquetaPreviewPr
     <>
       {/* Overlay */}
       <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 no-print">
-        <div className="bg-white rounded-lg shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-auto">
+        <div className="tema-fijo bg-white rounded-lg shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-auto">
           {/* Header */}
           <div className="bg-gray-800 text-white px-6 py-4 rounded-t-lg no-print">
             <div className="flex items-center justify-between mb-3">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { listarFacturas, registrarFolio, descargarFactura } from '@/lib/api/facturas';
+import { listarFacturas, registrarFolio, descargarFactura, descargarFacturasExcel } from '@/lib/api/facturas';
 import type { Pedido } from '@/lib/api/pedidos';
 import DataList from '@/components/ui/DataList';
 import ComprasPorPagar from '@/components/facturas/ComprasPorPagar';
@@ -97,6 +97,9 @@ function FacturasVentas() {
   // Descargar PDF
   const [descargandoId, setDescargandoId] = useState<number | null>(null);
 
+  // Exportar a Excel lo que se ve en pantalla
+  const [exportando, setExportando] = useState(false);
+
   const cargarFacturas = useCallback(async () => {
     try {
       setLoading(true);
@@ -182,6 +185,17 @@ function FacturasVentas() {
     }
   };
 
+  const handleExportar = async () => {
+    try {
+      setExportando(true);
+      await descargarFacturasExcel(facturasFiltradas.map(f => f.id));
+    } catch (err: any) {
+      alert(err.message || 'Error al exportar');
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const esPendientePicking = (f: Pedido) => !f.total || f.total === 0;
 
   const cliente = (f: Pedido) => (
@@ -241,12 +255,21 @@ function FacturasVentas() {
             Registro de folios SII y descarga de documentos tributarios
           </p>
         </div>
-        <button
-          onClick={cargarFacturas}
-          className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition-colors"
-        >
-          Actualizar
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handleExportar}
+            disabled={exportando || facturasFiltradas.length === 0}
+            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+          >
+            {exportando ? 'Exportando...' : 'Exportar a Excel'}
+          </button>
+          <button
+            onClick={cargarFacturas}
+            className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+          >
+            Actualizar
+          </button>
+        </div>
       </div>
 
       {/* Filtros */}

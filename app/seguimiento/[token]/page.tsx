@@ -55,7 +55,7 @@ export default async function SeguimientoPage({
   const pasoActual = ORDEN_ESTADOS.indexOf(data.estado_codigo);
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-start justify-center py-12 px-4">
+    <div className="tema-fijo min-h-screen bg-slate-900 flex items-start justify-center py-12 px-4">
       <div className="w-full max-w-xl">
         {/* Encabezado */}
         <div className="bg-slate-800 rounded-t-xl px-6 py-5 text-center border-b border-slate-700">

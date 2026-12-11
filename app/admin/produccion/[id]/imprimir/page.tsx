@@ -54,7 +54,7 @@ export default function ImprimirOrdenPage() {
     if (!orden) return null;
 
     return (
-        <div className="max-w-3xl mx-auto p-8 bg-white text-black print:p-0">
+        <div className="tema-fijo max-w-3xl mx-auto p-8 bg-white text-black print:p-0">
             {/* Header */}
             <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-start">
                 <div>

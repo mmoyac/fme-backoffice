@@ -186,3 +186,23 @@ export async function getClientesCercaLimite(): Promise<ClienteCredito[]> {
   return reporte.clientes_cerca_limite;
 }
 
+
+// Exportar a Excel los clientes que se ven en pantalla (ids ya filtrados en el backoffice)
+export async function descargarClientesExcel(ids: number[]): Promise<void> {
+  const res = await fetch(`${API_URL}/api/clientes/excel`, {
+    method: 'POST',
+    headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) throw new Error('Error al exportar clientes a Excel');
+  const disp = res.headers.get('Content-Disposition') || '';
+  const nombre = /filename="?([^"]+)"?/.exec(disp)?.[1] || 'clientes.xlsx';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

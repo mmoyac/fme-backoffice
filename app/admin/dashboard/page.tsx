@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { getEstadisticasDashboard, getMetricasCaja, getPorEntregar, PorEntregar } from '@/lib/api/dashboard';
+import { getEstadisticasDashboard, getMetricasCaja, getPorEntregar, PorEntregar, getKpisClientes, KpisClientes } from '@/lib/api/dashboard';
 import { listarFacturas } from '@/lib/api/facturas';
 import { listarHojasRuta } from '@/lib/api/hojas_ruta';
 import { getSolicitudes } from '@/lib/api/solicitudes';
@@ -20,6 +20,7 @@ export default function DashboardPage() {
   const [stockData, setStockData] = useState<any>(null);
   const [porEntregar, setPorEntregar] = useState<PorEntregar | null>(null);
   const [cobranza, setCobranza] = useState<ResumenCobranza | null>(null);
+  const [kpisClientes, setKpisClientes] = useState<KpisClientes | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function DashboardPage() {
       setLoading(true);
       getPorEntregar().then(setPorEntregar).catch(() => null);
       getResumenCobranza().then(setCobranza).catch(() => null);
+      getKpisClientes(30).then(setKpisClientes).catch(() => null);
       const [ventasData, cajasData, facturasArr, hojasArr, solicitudesArr, productosArr, estadosArr] = await Promise.all([
         getEstadisticasDashboard().catch(() => null),
         getMetricasCaja().catch(() => null),
@@ -113,6 +115,20 @@ export default function DashboardPage() {
       ] : []
     },
     {
+      id: 'clientes',
+      titulo: 'Clientes',
+      descripcion: 'Últimos 30 días: quiénes compran, recurrencia y clientes que estamos perdiendo',
+      icono: '👥',
+      ruta: '/admin/dashboard/clientes',
+      color: 'from-sky-500 to-indigo-500',
+      metricas: kpisClientes ? [
+        { label: 'Clientes activos', valor: kpisClientes.actual.clientes_activos.toString(), icon: '🧑‍🤝‍🧑' },
+        { label: 'Nuevos', valor: kpisClientes.actual.clientes_nuevos.toString(), icon: '✨' },
+        { label: 'Recurrencia', valor: `${kpisClientes.actual.tasa_recurrencia}%`, icon: '🔁' },
+        { label: 'En riesgo', valor: kpisClientes.clientes_en_riesgo.toString(), icon: '⚠️', ruta: '/admin/dashboard/clientes#en-riesgo', alerta: kpisClientes.clientes_en_riesgo > 0 },
+      ] : []
+    },
+    {
       id: 'ventas',
       titulo: 'Tablero de Ventas',
       descripcion: 'Análisis de ventas, pedidos, productos y clientes',
@@ -123,7 +139,7 @@ export default function DashboardPage() {
         { label: 'Ventas Hoy', valor: formatCurrency(ventas.ventas.hoy), icon: '💰' },
         { label: 'Ventas Mes', valor: formatCurrency(ventas.ventas.mes), icon: '📈' },
         { label: 'Pedidos Totales', valor: ventas.pedidos.total.toString(), icon: '📦' },
-        { label: 'Por Cobrar', valor: formatCurrency(ventas.por_cobrar.monto), icon: '⏰' }
+        { label: 'Por Cobrar', valor: formatCurrency(ventas.por_cobrar.monto), icon: '⏰', alerta: ventas.por_cobrar.monto > 0 }
       ] : []
     },
     {
@@ -136,7 +152,7 @@ export default function DashboardPage() {
       metricas: cajas ? [
         { label: 'Turnos Abiertos', valor: cajas.turnos_abiertos.total.toString(), icon: '🔓' },
         { label: 'Vendedores Activos', valor: cajas.ventas_por_vendedor_hoy.total_vendedores_activos.toString(), icon: '👥' },
-        { label: 'Diferencias Pendientes', valor: cajas.diferencias_cuadre_recientes.total_con_diferencia.toString(), icon: '⚠️' },
+        { label: 'Diferencias Pendientes', valor: cajas.diferencias_cuadre_recientes.total_con_diferencia.toString(), icon: '⚠️', alerta: cajas.diferencias_cuadre_recientes.total_con_diferencia > 0 },
         { label: 'Operaciones (30d)', valor: cajas.resumen_operaciones_30d.total_operaciones.toString(), icon: '🔄' }
       ] : []
     },
@@ -149,7 +165,7 @@ export default function DashboardPage() {
       color: 'from-purple-500 to-violet-500',
       metricas: rutasData ? [
         { label: 'En Ruta Ahora', valor: rutasData.enRuta.toString(), icon: '🚛' },
-        { label: 'Pendientes de Salir', valor: rutasData.pendientes.toString(), icon: '⏳' },
+        { label: 'Pendientes de Salir', valor: rutasData.pendientes.toString(), icon: '⏳', alerta: rutasData.pendientes > 0 },
         { label: 'Completadas Hoy', valor: rutasData.completadasHoy.toString(), icon: '✅' },
         { label: 'Pedidos por Entregar', valor: rutasData.pedidosPendientes.toString(), icon: '📦' },
       ] : []
@@ -179,7 +195,7 @@ export default function DashboardPage() {
         { label: 'Total facturado', valor: `$${Math.round(facturacionData.totalFacturado).toLocaleString('es-CL')}`, icon: '💵' },
         { label: 'Por cobrar', valor: `$${Math.round(facturacionData.porCobrar).toLocaleString('es-CL')}`, icon: '⏳' },
         { label: 'Facturas pendientes', valor: facturacionData.cantPorCobrar.toString(), icon: '📋' },
-        { label: 'Sin folio SII', valor: facturacionData.sinFolio.toString(), icon: '⚠️' },
+        { label: 'Sin folio SII', valor: facturacionData.sinFolio.toString(), icon: '⚠️', alerta: facturacionData.sinFolio > 0 },
       ] : []
     },
     {
@@ -190,7 +206,7 @@ export default function DashboardPage() {
       ruta: '/admin/dashboard/solicitudes',
       color: 'from-indigo-500 to-purple-500',
       metricas: solicitudesData ? [
-        { label: 'Pendientes', valor: solicitudesData.pendientes.toString(), icon: '⏳' },
+        { label: 'Pendientes', valor: solicitudesData.pendientes.toString(), icon: '⏳', alerta: solicitudesData.pendientes > 0 },
         { label: 'En Proceso', valor: solicitudesData.enProceso.toString(), icon: '🔄' },
         { label: 'Total activas', valor: (solicitudesData.pendientes + solicitudesData.enProceso).toString(), icon: '📋' },
         { label: 'Total registradas', valor: solicitudesData.total.toString(), icon: '📄' },
@@ -204,10 +220,10 @@ export default function DashboardPage() {
       ruta: '/admin/dashboard/stock-alertas',
       color: 'from-red-500 to-orange-500',
       metricas: stockData ? [
-        { label: 'Nivel critico', valor: stockData.criticos.toString(), icon: '🔴' },
-        { label: 'Nivel minimo', valor: stockData.minimos.toString(), icon: '🟡' },
-        { label: 'Total con alerta', valor: (stockData.criticos + stockData.minimos).toString(), icon: '⚠️' },
-        { label: 'Estado', valor: stockData.criticos === 0 ? 'Sin criticos' : 'Requiere atencion', icon: '📊' },
+        { label: 'Nivel critico', valor: stockData.criticos.toString(), icon: '🔴', alerta: stockData.criticos > 0 },
+        { label: 'Nivel minimo', valor: stockData.minimos.toString(), icon: '🟡', alerta: stockData.minimos > 0 },
+        { label: 'Total con alerta', valor: (stockData.criticos + stockData.minimos).toString(), icon: '⚠️', alerta: stockData.criticos + stockData.minimos > 0 },
+        { label: 'Estado', valor: stockData.criticos === 0 ? 'Sin criticos' : 'Requiere atencion', icon: '📊', alerta: stockData.criticos > 0 },
       ] : []
     },
   ];

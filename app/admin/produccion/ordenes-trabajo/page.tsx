@@ -97,8 +97,11 @@ export default function OrdenesTrabajoPage() {
   const etapa = (ot: OT) =>
     ot.etapa_actual ? (
       <span
-        className="text-xs px-2 py-1 rounded-full font-medium"
-        style={{ backgroundColor: ot.etapa_actual.color ? `${ot.etapa_actual.color}33` : undefined, color: ot.etapa_actual.color || undefined }}
+        className={`text-xs px-2 py-1 rounded-full font-medium ${ot.etapa_actual.color ? 'color-etapa' : ''}`}
+        style={{
+          backgroundColor: ot.etapa_actual.color ? `${ot.etapa_actual.color}33` : undefined,
+          ...(ot.etapa_actual.color ? { '--color-etapa': ot.etapa_actual.color } : {}),
+        } as React.CSSProperties}
       >
         {ot.etapa_actual.nombre}
       </span>

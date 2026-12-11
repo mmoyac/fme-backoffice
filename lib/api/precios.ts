@@ -48,10 +48,12 @@ export async function updatePrecio(
   productoId: number,
   localId: number,
   unidadMedidaId: number,
-  montoPrecio: number
+  montoPrecio: number,
+  aplicarTodosLocales = false
 ): Promise<Precio> {
+  const query = aplicarTodosLocales ? '?aplicar_todos_locales=true' : '';
   const response = await fetch(
-    `${API_URL}/api/precios/producto/${productoId}/local/${localId}/unidad/${unidadMedidaId}`,
+    `${API_URL}/api/precios/producto/${productoId}/local/${localId}/unidad/${unidadMedidaId}${query}`,
     {
       method: 'PUT',
       headers: AuthService.getAuthHeaders(),

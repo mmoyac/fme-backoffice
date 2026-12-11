@@ -5,6 +5,7 @@ import './globals.css'
 import { AuthProvider } from '@/lib/AuthProvider'
 import { TenantProvider } from '@/lib/TenantContext'
 import SwUpdater from '@/components/SwUpdater'
+import { SCRIPT_TEMA_INICIAL } from '@/lib/tema'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -84,8 +85,10 @@ export default async function RootLayout({
 }) {
   const tenantName = await getTenantName()
   return (
-    <html lang="es" className="dark">
+    <html lang="es" className="dark" suppressHydrationWarning>
       <head>
+        {/* Tema guardado (claro/oscuro) antes de la primera pintura */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }} />
         {/* iOS PWA: pantalla completa y barra de estado */}
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

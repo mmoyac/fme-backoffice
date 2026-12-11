@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteProducto, type Producto } from '@/lib/api/productos';
+import { deleteProducto, descargarProductosExcel, type Producto } from '@/lib/api/productos';
 import DataList, { type Columna } from '@/components/ui/DataList';
 import PageHeader from '@/components/ui/PageHeader';
 import {
@@ -24,6 +24,7 @@ export default function ProductosPage() {
   const inventariosQ = useInventarios();
   const [filtroNombre, setFiltroNombre] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<number | 'all'>('all');
+  const [exportando, setExportando] = useState(false);
   const busqueda = useDeferredValue(filtroNombre.trim().toLowerCase());
 
   const categorias = useMemo(
@@ -61,6 +62,17 @@ export default function ProductosPage() {
     } catch (err) {
       alert('Error al eliminar producto');
       console.error(err);
+    }
+  }
+
+  async function handleExportar() {
+    setExportando(true);
+    try {
+      await descargarProductosExcel(filtrados.map((p) => p.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Error al exportar');
+    } finally {
+      setExportando(false);
     }
   }
 
@@ -128,12 +140,22 @@ export default function ProductosPage() {
       <PageHeader
         title="Productos"
         actions={
-          <Link
-            href="/admin/productos/nuevo"
-            className="bg-primary hover:bg-primary-dark text-slate-900 font-semibold px-6 py-2 rounded-lg transition-colors text-center"
-          >
-            + Nuevo Producto
-          </Link>
+          <>
+            <button
+              onClick={handleExportar}
+              disabled={exportando || filtrados.length === 0}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
+              title="Exporta los productos que se ven con los filtros actuales"
+            >
+              {exportando ? 'Exportando...' : 'Exportar a Excel'}
+            </button>
+            <Link
+              href="/admin/productos/nuevo"
+              className="bg-primary hover:bg-primary-dark text-slate-900 font-semibold px-6 py-2 rounded-lg transition-colors text-center"
+            >
+              + Nuevo Producto
+            </Link>
+          </>
         }
         filtros={
           <>

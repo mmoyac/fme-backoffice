@@ -122,3 +122,25 @@ export async function descargarFactura(pedidoId: number, numeroPedido?: string):
   link.remove();
   window.URL.revokeObjectURL(url);
 }
+
+/**
+ * Exporta a Excel las facturas que se ven en pantalla (ids ya filtrados en el backoffice).
+ */
+export async function descargarFacturasExcel(ids: number[]): Promise<void> {
+  const res = await fetch(`${API_URL}/api/pedidos/facturas/excel`, {
+    method: 'POST',
+    headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) throw new Error('Error al exportar facturas a Excel');
+  const disp = res.headers.get('Content-Disposition') || '';
+  const nombre = /filename="?([^"]+)"?/.exec(disp)?.[1] || 'facturas.xlsx';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

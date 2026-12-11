@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/AuthProvider";
 import { useLocalesMap } from "./useLocalesMap";
 import { useEstadosEnrolamientoMap } from "./useEstadosEnrolamientoMap";
 import { useProductosMap } from "./useProductosMap";
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from "@/components/ui/filtros";
 
 type EditRecibidas = {
   [solicitudId: number]: {
@@ -34,6 +35,13 @@ export default function SolicitudesTable() {
   const [detalleOpen, setDetalleOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>("no_finalizado");
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroOrigen, setFiltroOrigen] = useState('');
+  const [filtroDestino, setFiltroDestino] = useState('');
+  const [filtroRecepcion, setFiltroRecepcion] = useState<'' | 'PENDIENTE' | 'RECIBIDA'>('');
+  const [filtroDelivery, setFiltroDelivery] = useState<'' | 'SI' | 'NO'>('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
   const [pdfModalUrl, setPdfModalUrl] = useState<string | null>(null);
   const [pdfModalBlob, setPdfModalBlob] = useState<Blob | null>(null);
   const [pdfModalSolicitudId, setPdfModalSolicitudId] = useState<number | null>(null);
@@ -180,48 +188,123 @@ export default function SolicitudesTable() {
 
 
 
+  // "Activas" es el filtro por defecto: no cuenta como filtro aplicado para "Limpiar"
+  const hayFiltros = !!(busqueda || filtroEstado !== 'no_finalizado' || filtroOrigen || filtroDestino ||
+    filtroRecepcion || filtroDelivery || fechaDesde || fechaHasta);
+  const limpiarFiltros = () => {
+    setBusqueda(''); setFiltroEstado('no_finalizado'); setFiltroOrigen(''); setFiltroDestino('');
+    setFiltroRecepcion(''); setFiltroDelivery(''); setFechaDesde(''); setFechaHasta('');
+  };
+  const fechaLocal = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
   const solicitudesFiltradas = solicitudes.filter(s => {
     const codigo = estadosMap[s.estado_id]?.codigo ?? '';
     if (filtroEstado === 'no_finalizado') {
-      if (codigo !== 'FINALIZADO') return true;
-      // Finalizado pero pendiente de recepción por el destino
-      return !s.recibido && s.local_destino_id === user?.local_defecto_id;
+      // Finalizada pero pendiente de recepción por el destino: sigue activa para ese local
+      if (codigo === 'FINALIZADO' && !(!s.recibido && s.local_destino_id === user?.local_defecto_id)) return false;
+    } else if (filtroEstado !== '' && codigo !== filtroEstado) {
+      return false;
     }
-    if (filtroEstado === '') return true;
-    return codigo === filtroEstado;
+    if (filtroOrigen && String(s.local_origen_id) !== filtroOrigen) return false;
+    if (filtroDestino && String(s.local_destino_id) !== filtroDestino) return false;
+    if (filtroRecepcion === 'PENDIENTE' && !(codigo === 'FINALIZADO' && !s.recibido)) return false;
+    if (filtroRecepcion === 'RECIBIDA' && !s.recibido) return false;
+    if (filtroDelivery === 'SI' && !s.requiere_delivery) return false;
+    if (filtroDelivery === 'NO' && s.requiere_delivery) return false;
+    if (fechaDesde || fechaHasta) {
+      const f = fechaLocal(s.fecha_creacion);
+      if (fechaDesde && f < fechaDesde) return false;
+      if (fechaHasta && f > fechaHasta) return false;
+    }
+    if (busqueda.trim()) {
+      const q = busqueda.trim().toLowerCase();
+      const texto = [
+        `#${s.solicitud_id}`, s.nota,
+        ...s.items.map(i => `${productosMap[i.producto_id]?.nombre ?? ''} ${(productosMap[i.producto_id] as any)?.sku ?? ''}`),
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!texto.includes(q)) return false;
+    }
+    return true;
   });
+
+  const localesOrdenados = Object.values(localesMap as Record<number, any>)
+    .sort((a: any, b: any) => String(a.nombre).localeCompare(String(b.nombre)));
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
         <h1 className="text-3xl font-bold text-white">Solicitudes</h1>
-        <div className="flex flex-wrap gap-3 items-center">
-          <select
-            value={filtroEstado}
-            onChange={e => setFiltroEstado(e.target.value)}
-            className="bg-slate-700 text-gray-300 border border-slate-600 rounded-lg px-3 py-2 text-sm"
-          >
-            <option value="no_finalizado">Activas (sin finalizadas)</option>
-            <option value="">Todas</option>
-            {Object.values(estadosMap).map((e: any) => (
-              <option key={e.id} value={e.codigo}>{e.nombre}</option>
-            ))}
-          </select>
-          <button
-            onClick={() => { setEditing(null); setModalOpen(true); }}
-            className="bg-primary hover:bg-primary-dark text-slate-900 font-semibold px-6 py-2 rounded-lg transition-colors"
-          >
-            + Nueva Solicitud
-          </button>
-        </div>
+        <button
+          onClick={() => { setEditing(null); setModalOpen(true); }}
+          className="bg-primary hover:bg-primary-dark text-slate-900 font-semibold px-6 py-2 rounded-lg transition-colors"
+        >
+          + Nueva Solicitud
+        </button>
       </div>
+
+      {/* Filtros (mismo estándar que Compras) */}
+      <div className={`mb-3 ${filtroFilaCls}`}>
+        <input
+          type="text"
+          placeholder="Buscar por N°, producto o nota..."
+          className={`${filtroInputCls} w-full sm:w-72`}
+          value={busqueda}
+          onChange={e => setBusqueda(e.target.value)}
+        />
+        <select aria-label="Estado" value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)} className={filtroInputCls}>
+          <option value="no_finalizado">Activas (sin finalizadas)</option>
+          <option value="">Todos los estados</option>
+          {Object.values(estadosMap).map((e: any) => (
+            <option key={e.id} value={e.codigo}>{e.nombre}</option>
+          ))}
+        </select>
+        <select aria-label="Local origen" value={filtroOrigen} onChange={e => setFiltroOrigen(e.target.value)} className={filtroInputCls}>
+          <option value="">Todos los orígenes</option>
+          {localesOrdenados.map((l: any) => <option key={l.id} value={l.id}>Desde {l.nombre}</option>)}
+        </select>
+        <select aria-label="Local destino" value={filtroDestino} onChange={e => setFiltroDestino(e.target.value)} className={filtroInputCls}>
+          <option value="">Todos los destinos</option>
+          {localesOrdenados.map((l: any) => <option key={l.id} value={l.id}>Hacia {l.nombre}</option>)}
+        </select>
+        <select aria-label="Recepción" value={filtroRecepcion} onChange={e => setFiltroRecepcion(e.target.value as typeof filtroRecepcion)} className={filtroInputCls}>
+          <option value="">Recibidas y por recibir</option>
+          <option value="PENDIENTE">Finalizadas sin recibir</option>
+          <option value="RECIBIDA">Recibidas</option>
+        </select>
+        <select aria-label="Delivery" value={filtroDelivery} onChange={e => setFiltroDelivery(e.target.value as typeof filtroDelivery)} className={filtroInputCls}>
+          <option value="">Con y sin delivery</option>
+          <option value="SI">Requiere delivery</option>
+          <option value="NO">Sin delivery</option>
+        </select>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Desde
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Hasta
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
+        </label>
+        {hayFiltros && (
+          <button type="button" onClick={limpiarFiltros} className={limpiarFiltrosCls}>
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+      {!loading && (
+        <div className="mb-4 text-sm text-gray-400">{solicitudesFiltradas.length} de {solicitudes.length} solicitudes</div>
+      )}
 
       {error && <div className="text-red-500 mb-2">{error}</div>}
 
       {loading ? (
         <div className="text-center py-4 text-gray-400">Cargando...</div>
       ) : solicitudesFiltradas.length === 0 ? (
-        <div className="text-center py-8 text-gray-400">No hay solicitudes registradas</div>
+        <div className="text-center py-8 text-gray-400">
+          {solicitudes.length === 0 ? 'No hay solicitudes registradas' : 'No hay solicitudes que coincidan con los filtros'}
+        </div>
       ) : (
         <>
           {/* Vista Mobile: Cards */}

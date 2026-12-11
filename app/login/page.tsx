@@ -2,6 +2,7 @@
 
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { AuthService } from '@/lib/auth';
 import { useTenant } from '@/lib/TenantContext';
 import { useAuth } from '@/lib/AuthProvider';
@@ -165,6 +166,14 @@ export default function LoginPage() {
                                         </svg>
                                     )}
                                 </button>
+                            </div>
+                            <div className="mt-2 text-right">
+                                <Link
+                                    href={`/recuperar-contrasena${email ? `?email=${encodeURIComponent(email)}` : ''}`}
+                                    className="text-sm text-slate-400 hover:text-amber-500 transition-colors"
+                                >
+                                    ¿Olvidaste tu contraseña?
+                                </Link>
                             </div>
                         </div>
 

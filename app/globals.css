@@ -2,19 +2,322 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Tema visual (change add-tema-claro-backoffice). ARCHIVO GENERADO
+   por scripts/generar_tema_css.py: editar el script y regenerar, no este archivo.
+   - Las paletas slate y gray de Tailwind leen estas variables (canales RGB).
+   - :root = valores originales de Tailwind (tema oscuro, sin cambios).
+   - html.light = escala clara. <html> conserva siempre la clase `dark`.
+   - "Islas" con la paleta original en ambos temas: .tema-fijo, bloques bg-white
+     y fondos de color sólidos (botones, insignias): se ven igual que en oscuro.
+   - La impresión usa siempre la paleta original.
+   ========================================================================== */
+
 :root {
-  --foreground-rgb: 255, 255, 255;
-  --background-start-rgb: 15, 23, 42;
-  --background-end-rgb: 15, 23, 42;
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  --gray-800: 31 41 55;
+  --gray-900: 17 24 39;
+  --gray-950: 3 7 18;
+  --texto-fuerte: 255 255 255;
+  --fondo-pagina: 15 23 42;
+}
+
+html {
+  color-scheme: dark;
+}
+
+html.light {
+  --slate-50: 2 6 23;
+  --slate-100: 15 23 42;
+  --slate-200: 30 41 59;
+  --slate-300: 51 65 85;
+  --slate-400: 71 85 105;
+  --slate-500: 100 116 139;
+  --slate-600: 203 213 225;
+  --slate-700: 226 232 240;
+  --slate-800: 255 255 255;
+  --slate-900: 241 245 249;
+  --slate-950: 248 250 252;
+  --gray-50: 3 7 18;
+  --gray-100: 17 24 39;
+  --gray-200: 31 41 55;
+  --gray-300: 55 65 81;
+  --gray-400: 75 85 99;
+  --gray-500: 107 114 128;
+  --gray-600: 209 213 219;
+  --gray-700: 229 231 235;
+  --gray-800: 255 255 255;
+  --gray-900: 243 244 246;
+  --gray-950: 249 250 251;
+  --texto-fuerte: 15 23 42;
+  --fondo-pagina: 241 245 249;
+  color-scheme: light;
+}
+
+/* Islas: paleta original (tema oscuro) dentro de estos elementos */
+.tema-fijo,
+html.light :is([class^="bg-white"], [class*=" bg-white"], [class*=" dark:bg-white"]):not([class*="bg-white/"], [class*="dark:bg-"]),
+html.light :is(
+  [class^="bg-primary"], [class*=" bg-primary"], [class*=" dark:bg-primary"],
+  [class^="bg-secondary"], [class*=" bg-secondary"], [class*=" dark:bg-secondary"],
+  [class^="bg-accent"], [class*=" bg-accent"], [class*=" dark:bg-accent"],
+  [class^="bg-red"], [class*=" bg-red"], [class*=" dark:bg-red"],
+  [class^="bg-orange"], [class*=" bg-orange"], [class*=" dark:bg-orange"],
+  [class^="bg-amber"], [class*=" bg-amber"], [class*=" dark:bg-amber"],
+  [class^="bg-yellow"], [class*=" bg-yellow"], [class*=" dark:bg-yellow"],
+  [class^="bg-lime"], [class*=" bg-lime"], [class*=" dark:bg-lime"],
+  [class^="bg-green"], [class*=" bg-green"], [class*=" dark:bg-green"],
+  [class^="bg-emerald"], [class*=" bg-emerald"], [class*=" dark:bg-emerald"],
+  [class^="bg-teal"], [class*=" bg-teal"], [class*=" dark:bg-teal"],
+  [class^="bg-cyan"], [class*=" bg-cyan"], [class*=" dark:bg-cyan"],
+  [class^="bg-sky"], [class*=" bg-sky"], [class*=" dark:bg-sky"],
+  [class^="bg-blue"], [class*=" bg-blue"], [class*=" dark:bg-blue"],
+  [class^="bg-indigo"], [class*=" bg-indigo"], [class*=" dark:bg-indigo"],
+  [class^="bg-violet"], [class*=" bg-violet"], [class*=" dark:bg-violet"],
+  [class^="bg-purple"], [class*=" bg-purple"], [class*=" dark:bg-purple"],
+  [class^="bg-fuchsia"], [class*=" bg-fuchsia"], [class*=" dark:bg-fuchsia"],
+  [class^="bg-pink"], [class*=" bg-pink"], [class*=" dark:bg-pink"],
+  [class^="bg-rose"], [class*=" bg-rose"], [class*=" dark:bg-rose"],
+  [class*=" from-primary"],
+  [class*=" from-secondary"],
+  [class*=" from-accent"],
+  [class*=" from-red"],
+  [class*=" from-orange"],
+  [class*=" from-amber"],
+  [class*=" from-yellow"],
+  [class*=" from-lime"],
+  [class*=" from-green"],
+  [class*=" from-emerald"],
+  [class*=" from-teal"],
+  [class*=" from-cyan"],
+  [class*=" from-sky"],
+  [class*=" from-blue"],
+  [class*=" from-indigo"],
+  [class*=" from-violet"],
+  [class*=" from-purple"],
+  [class*=" from-fuchsia"],
+  [class*=" from-pink"],
+  [class*=" from-rose"],
+  [style*="background"]
+):not([class*="0/"], [class*="primary/"], [class*="secondary/"], [class*="accent/"], [class^="bg-red-800"], [class*=" bg-red-800"], [class*=" dark:bg-red-800"], [class^="bg-red-900"], [class*=" bg-red-900"], [class*=" dark:bg-red-900"], [class^="bg-red-950"], [class*=" bg-red-950"], [class*=" dark:bg-red-950"], [class^="bg-orange-800"], [class*=" bg-orange-800"], [class*=" dark:bg-orange-800"], [class^="bg-orange-900"], [class*=" bg-orange-900"], [class*=" dark:bg-orange-900"], [class^="bg-orange-950"], [class*=" bg-orange-950"], [class*=" dark:bg-orange-950"], [class^="bg-amber-800"], [class*=" bg-amber-800"], [class*=" dark:bg-amber-800"], [class^="bg-amber-900"], [class*=" bg-amber-900"], [class*=" dark:bg-amber-900"], [class^="bg-amber-950"], [class*=" bg-amber-950"], [class*=" dark:bg-amber-950"], [class^="bg-yellow-800"], [class*=" bg-yellow-800"], [class*=" dark:bg-yellow-800"], [class^="bg-yellow-900"], [class*=" bg-yellow-900"], [class*=" dark:bg-yellow-900"], [class^="bg-yellow-950"], [class*=" bg-yellow-950"], [class*=" dark:bg-yellow-950"], [class^="bg-lime-800"], [class*=" bg-lime-800"], [class*=" dark:bg-lime-800"], [class^="bg-lime-900"], [class*=" bg-lime-900"], [class*=" dark:bg-lime-900"], [class^="bg-lime-950"], [class*=" bg-lime-950"], [class*=" dark:bg-lime-950"], [class^="bg-green-800"], [class*=" bg-green-800"], [class*=" dark:bg-green-800"], [class^="bg-green-900"], [class*=" bg-green-900"], [class*=" dark:bg-green-900"], [class^="bg-green-950"], [class*=" bg-green-950"], [class*=" dark:bg-green-950"], [class^="bg-emerald-800"], [class*=" bg-emerald-800"], [class*=" dark:bg-emerald-800"], [class^="bg-emerald-900"], [class*=" bg-emerald-900"], [class*=" dark:bg-emerald-900"], [class^="bg-emerald-950"], [class*=" bg-emerald-950"], [class*=" dark:bg-emerald-950"], [class^="bg-teal-800"], [class*=" bg-teal-800"], [class*=" dark:bg-teal-800"], [class^="bg-teal-900"], [class*=" bg-teal-900"], [class*=" dark:bg-teal-900"], [class^="bg-teal-950"], [class*=" bg-teal-950"], [class*=" dark:bg-teal-950"], [class^="bg-cyan-800"], [class*=" bg-cyan-800"], [class*=" dark:bg-cyan-800"], [class^="bg-cyan-900"], [class*=" bg-cyan-900"], [class*=" dark:bg-cyan-900"], [class^="bg-cyan-950"], [class*=" bg-cyan-950"], [class*=" dark:bg-cyan-950"], [class^="bg-sky-800"], [class*=" bg-sky-800"], [class*=" dark:bg-sky-800"], [class^="bg-sky-900"], [class*=" bg-sky-900"], [class*=" dark:bg-sky-900"], [class^="bg-sky-950"], [class*=" bg-sky-950"], [class*=" dark:bg-sky-950"], [class^="bg-blue-800"], [class*=" bg-blue-800"], [class*=" dark:bg-blue-800"], [class^="bg-blue-900"], [class*=" bg-blue-900"], [class*=" dark:bg-blue-900"], [class^="bg-blue-950"], [class*=" bg-blue-950"], [class*=" dark:bg-blue-950"], [class^="bg-indigo-800"], [class*=" bg-indigo-800"], [class*=" dark:bg-indigo-800"], [class^="bg-indigo-900"], [class*=" bg-indigo-900"], [class*=" dark:bg-indigo-900"], [class^="bg-indigo-950"], [class*=" bg-indigo-950"], [class*=" dark:bg-indigo-950"], [class^="bg-violet-800"], [class*=" bg-violet-800"], [class*=" dark:bg-violet-800"], [class^="bg-violet-900"], [class*=" bg-violet-900"], [class*=" dark:bg-violet-900"], [class^="bg-violet-950"], [class*=" bg-violet-950"], [class*=" dark:bg-violet-950"], [class^="bg-purple-800"], [class*=" bg-purple-800"], [class*=" dark:bg-purple-800"], [class^="bg-purple-900"], [class*=" bg-purple-900"], [class*=" dark:bg-purple-900"], [class^="bg-purple-950"], [class*=" bg-purple-950"], [class*=" dark:bg-purple-950"], [class^="bg-fuchsia-800"], [class*=" bg-fuchsia-800"], [class*=" dark:bg-fuchsia-800"], [class^="bg-fuchsia-900"], [class*=" bg-fuchsia-900"], [class*=" dark:bg-fuchsia-900"], [class^="bg-fuchsia-950"], [class*=" bg-fuchsia-950"], [class*=" dark:bg-fuchsia-950"], [class^="bg-pink-800"], [class*=" bg-pink-800"], [class*=" dark:bg-pink-800"], [class^="bg-pink-900"], [class*=" bg-pink-900"], [class*=" dark:bg-pink-900"], [class^="bg-pink-950"], [class*=" bg-pink-950"], [class*=" dark:bg-pink-950"], [class^="bg-rose-800"], [class*=" bg-rose-800"], [class*=" dark:bg-rose-800"], [class^="bg-rose-900"], [class*=" bg-rose-900"], [class*=" dark:bg-rose-900"], [class^="bg-rose-950"], [class*=" bg-rose-950"], [class*=" dark:bg-rose-950"]) {
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  --gray-800: 31 41 55;
+  --gray-900: 17 24 39;
+  --gray-950: 3 7 18;
+  --texto-fuerte: 255 255 255;
+  --fondo-pagina: 15 23 42;
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
+  color: rgb(var(--texto-fuerte));
+  background: rgb(var(--fondo-pagina));
   min-height: 100vh;
 }
+
+@media print {
+  html.light {
+    --slate-50: 248 250 252;
+    --slate-100: 241 245 249;
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    --slate-500: 100 116 139;
+    --slate-600: 71 85 105;
+    --slate-700: 51 65 85;
+    --slate-800: 30 41 59;
+    --slate-900: 15 23 42;
+    --slate-950: 2 6 23;
+    --gray-50: 249 250 251;
+    --gray-100: 243 244 246;
+    --gray-200: 229 231 235;
+    --gray-300: 209 213 219;
+    --gray-400: 156 163 175;
+    --gray-500: 107 114 128;
+    --gray-600: 75 85 99;
+    --gray-700: 55 65 81;
+    --gray-800: 31 41 55;
+    --gray-900: 17 24 39;
+    --gray-950: 3 7 18;
+    --texto-fuerte: 255 255 255;
+    --fondo-pagina: 15 23 42;
+  }
+}
+
+/* --- Tema claro: texto blanco. Sobre fondos neutros pasa a oscuro; en las islas
+   --texto-fuerte vuelve a blanco. --- */
+html.light .text-white,
+html.light .hover\:text-white:hover,
+html.light .group:hover .group-hover\:text-white,
+html.light .dark\:text-white,
+html.light .dark\:hover\:text-white:hover {
+  color: rgb(var(--texto-fuerte));
+}
+
+/* --- Tema claro: fondos de color muy oscuros (insignias bg-green-900 text-green-300,
+   filas/avisos bg-red-900/10..50) pasan a tinte claro con texto oscuro:
+   sólido => tono 100, translúcido => tono 50. --- */
+html.light :is([class^="bg-red-800"], [class*=" bg-red-800"], [class*=" dark:bg-red-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-red-900"], [class*=" bg-red-900"], [class*=" dark:bg-red-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-red-950"], [class*=" bg-red-950"], [class*=" dark:bg-red-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.red.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-red-800/"], [class*=" bg-red-800/"], [class*=" dark:bg-red-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-red-900/"], [class*=" bg-red-900/"], [class*=" dark:bg-red-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-red-950/"], [class*=" bg-red-950/"], [class*=" dark:bg-red-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.red.50'); }
+html.light :is([class^="bg-orange-800"], [class*=" bg-orange-800"], [class*=" dark:bg-orange-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-orange-900"], [class*=" bg-orange-900"], [class*=" dark:bg-orange-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-orange-950"], [class*=" bg-orange-950"], [class*=" dark:bg-orange-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.orange.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-orange-800/"], [class*=" bg-orange-800/"], [class*=" dark:bg-orange-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-orange-900/"], [class*=" bg-orange-900/"], [class*=" dark:bg-orange-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-orange-950/"], [class*=" bg-orange-950/"], [class*=" dark:bg-orange-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.orange.50'); }
+html.light :is([class^="bg-amber-800"], [class*=" bg-amber-800"], [class*=" dark:bg-amber-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-amber-900"], [class*=" bg-amber-900"], [class*=" dark:bg-amber-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-amber-950"], [class*=" bg-amber-950"], [class*=" dark:bg-amber-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.amber.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-amber-800/"], [class*=" bg-amber-800/"], [class*=" dark:bg-amber-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-amber-900/"], [class*=" bg-amber-900/"], [class*=" dark:bg-amber-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-amber-950/"], [class*=" bg-amber-950/"], [class*=" dark:bg-amber-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.amber.50'); }
+html.light :is([class^="bg-yellow-800"], [class*=" bg-yellow-800"], [class*=" dark:bg-yellow-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-yellow-900"], [class*=" bg-yellow-900"], [class*=" dark:bg-yellow-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-yellow-950"], [class*=" bg-yellow-950"], [class*=" dark:bg-yellow-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.yellow.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-yellow-800/"], [class*=" bg-yellow-800/"], [class*=" dark:bg-yellow-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-yellow-900/"], [class*=" bg-yellow-900/"], [class*=" dark:bg-yellow-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-yellow-950/"], [class*=" bg-yellow-950/"], [class*=" dark:bg-yellow-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.yellow.50'); }
+html.light :is([class^="bg-lime-800"], [class*=" bg-lime-800"], [class*=" dark:bg-lime-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-lime-900"], [class*=" bg-lime-900"], [class*=" dark:bg-lime-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-lime-950"], [class*=" bg-lime-950"], [class*=" dark:bg-lime-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.lime.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-lime-800/"], [class*=" bg-lime-800/"], [class*=" dark:bg-lime-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-lime-900/"], [class*=" bg-lime-900/"], [class*=" dark:bg-lime-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-lime-950/"], [class*=" bg-lime-950/"], [class*=" dark:bg-lime-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.lime.50'); }
+html.light :is([class^="bg-green-800"], [class*=" bg-green-800"], [class*=" dark:bg-green-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-green-900"], [class*=" bg-green-900"], [class*=" dark:bg-green-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-green-950"], [class*=" bg-green-950"], [class*=" dark:bg-green-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.green.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-green-800/"], [class*=" bg-green-800/"], [class*=" dark:bg-green-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-green-900/"], [class*=" bg-green-900/"], [class*=" dark:bg-green-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-green-950/"], [class*=" bg-green-950/"], [class*=" dark:bg-green-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.green.50'); }
+html.light :is([class^="bg-emerald-800"], [class*=" bg-emerald-800"], [class*=" dark:bg-emerald-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-emerald-900"], [class*=" bg-emerald-900"], [class*=" dark:bg-emerald-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-emerald-950"], [class*=" bg-emerald-950"], [class*=" dark:bg-emerald-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.emerald.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-emerald-800/"], [class*=" bg-emerald-800/"], [class*=" dark:bg-emerald-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-emerald-900/"], [class*=" bg-emerald-900/"], [class*=" dark:bg-emerald-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-emerald-950/"], [class*=" bg-emerald-950/"], [class*=" dark:bg-emerald-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.emerald.50'); }
+html.light :is([class^="bg-teal-800"], [class*=" bg-teal-800"], [class*=" dark:bg-teal-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-teal-900"], [class*=" bg-teal-900"], [class*=" dark:bg-teal-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-teal-950"], [class*=" bg-teal-950"], [class*=" dark:bg-teal-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.teal.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-teal-800/"], [class*=" bg-teal-800/"], [class*=" dark:bg-teal-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-teal-900/"], [class*=" bg-teal-900/"], [class*=" dark:bg-teal-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-teal-950/"], [class*=" bg-teal-950/"], [class*=" dark:bg-teal-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.teal.50'); }
+html.light :is([class^="bg-cyan-800"], [class*=" bg-cyan-800"], [class*=" dark:bg-cyan-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-cyan-900"], [class*=" bg-cyan-900"], [class*=" dark:bg-cyan-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-cyan-950"], [class*=" bg-cyan-950"], [class*=" dark:bg-cyan-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.cyan.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-cyan-800/"], [class*=" bg-cyan-800/"], [class*=" dark:bg-cyan-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-cyan-900/"], [class*=" bg-cyan-900/"], [class*=" dark:bg-cyan-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-cyan-950/"], [class*=" bg-cyan-950/"], [class*=" dark:bg-cyan-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.cyan.50'); }
+html.light :is([class^="bg-sky-800"], [class*=" bg-sky-800"], [class*=" dark:bg-sky-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-sky-900"], [class*=" bg-sky-900"], [class*=" dark:bg-sky-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-sky-950"], [class*=" bg-sky-950"], [class*=" dark:bg-sky-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.sky.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-sky-800/"], [class*=" bg-sky-800/"], [class*=" dark:bg-sky-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-sky-900/"], [class*=" bg-sky-900/"], [class*=" dark:bg-sky-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-sky-950/"], [class*=" bg-sky-950/"], [class*=" dark:bg-sky-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.sky.50'); }
+html.light :is([class^="bg-blue-800"], [class*=" bg-blue-800"], [class*=" dark:bg-blue-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-blue-900"], [class*=" bg-blue-900"], [class*=" dark:bg-blue-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-blue-950"], [class*=" bg-blue-950"], [class*=" dark:bg-blue-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.blue.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-blue-800/"], [class*=" bg-blue-800/"], [class*=" dark:bg-blue-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-blue-900/"], [class*=" bg-blue-900/"], [class*=" dark:bg-blue-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-blue-950/"], [class*=" bg-blue-950/"], [class*=" dark:bg-blue-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.blue.50'); }
+html.light :is([class^="bg-indigo-800"], [class*=" bg-indigo-800"], [class*=" dark:bg-indigo-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-indigo-900"], [class*=" bg-indigo-900"], [class*=" dark:bg-indigo-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-indigo-950"], [class*=" bg-indigo-950"], [class*=" dark:bg-indigo-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.indigo.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-indigo-800/"], [class*=" bg-indigo-800/"], [class*=" dark:bg-indigo-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-indigo-900/"], [class*=" bg-indigo-900/"], [class*=" dark:bg-indigo-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-indigo-950/"], [class*=" bg-indigo-950/"], [class*=" dark:bg-indigo-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.indigo.50'); }
+html.light :is([class^="bg-violet-800"], [class*=" bg-violet-800"], [class*=" dark:bg-violet-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-violet-900"], [class*=" bg-violet-900"], [class*=" dark:bg-violet-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-violet-950"], [class*=" bg-violet-950"], [class*=" dark:bg-violet-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.violet.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-violet-800/"], [class*=" bg-violet-800/"], [class*=" dark:bg-violet-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-violet-900/"], [class*=" bg-violet-900/"], [class*=" dark:bg-violet-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-violet-950/"], [class*=" bg-violet-950/"], [class*=" dark:bg-violet-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.violet.50'); }
+html.light :is([class^="bg-purple-800"], [class*=" bg-purple-800"], [class*=" dark:bg-purple-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-purple-900"], [class*=" bg-purple-900"], [class*=" dark:bg-purple-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-purple-950"], [class*=" bg-purple-950"], [class*=" dark:bg-purple-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.purple.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-purple-800/"], [class*=" bg-purple-800/"], [class*=" dark:bg-purple-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-purple-900/"], [class*=" bg-purple-900/"], [class*=" dark:bg-purple-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-purple-950/"], [class*=" bg-purple-950/"], [class*=" dark:bg-purple-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.purple.50'); }
+html.light :is([class^="bg-fuchsia-800"], [class*=" bg-fuchsia-800"], [class*=" dark:bg-fuchsia-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-fuchsia-900"], [class*=" bg-fuchsia-900"], [class*=" dark:bg-fuchsia-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-fuchsia-950"], [class*=" bg-fuchsia-950"], [class*=" dark:bg-fuchsia-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.fuchsia.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-fuchsia-800/"], [class*=" bg-fuchsia-800/"], [class*=" dark:bg-fuchsia-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-fuchsia-900/"], [class*=" bg-fuchsia-900/"], [class*=" dark:bg-fuchsia-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-fuchsia-950/"], [class*=" bg-fuchsia-950/"], [class*=" dark:bg-fuchsia-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.fuchsia.50'); }
+html.light :is([class^="bg-pink-800"], [class*=" bg-pink-800"], [class*=" dark:bg-pink-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-pink-900"], [class*=" bg-pink-900"], [class*=" dark:bg-pink-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-pink-950"], [class*=" bg-pink-950"], [class*=" dark:bg-pink-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.pink.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-pink-800/"], [class*=" bg-pink-800/"], [class*=" dark:bg-pink-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-pink-900/"], [class*=" bg-pink-900/"], [class*=" dark:bg-pink-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-pink-950/"], [class*=" bg-pink-950/"], [class*=" dark:bg-pink-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.pink.50'); }
+html.light :is([class^="bg-rose-800"], [class*=" bg-rose-800"], [class*=" dark:bg-rose-800"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-rose-900"], [class*=" bg-rose-900"], [class*=" dark:bg-rose-900"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-rose-950"], [class*=" bg-rose-950"], [class*=" dark:bg-rose-950"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.rose.100'); --texto-fuerte: 15 23 42; }
+html.light :is([class^="bg-rose-800/"], [class*=" bg-rose-800/"], [class*=" dark:bg-rose-800/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-rose-900/"], [class*=" bg-rose-900/"], [class*=" dark:bg-rose-900/"]):not(.tema-fijo, .tema-fijo *), html.light :is([class^="bg-rose-950/"], [class*=" bg-rose-950/"], [class*=" dark:bg-rose-950/"]):not(.tema-fijo, .tema-fijo *) { background-color: theme('colors.rose.50'); }
+
+/* --- Colores configurados por el tenant (p. ej. etapas de OT): en claro se oscurecen para leerse --- */
+.color-etapa {
+  color: var(--color-etapa);
+}
+html.light .color-etapa {
+  color: color-mix(in srgb, var(--color-etapa) 55%, black);
+}
+
+/* --- Tema claro: textos de acento claros pasan a tonos legibles sobre fondo claro --- */
+html.light .text-red-50:not(.tema-fijo *), html.light .hover\:text-red-50:hover:not(.tema-fijo *), html.light .dark\:text-red-50:not(.tema-fijo *) { color: theme('colors.red.800'); }
+html.light .text-red-100:not(.tema-fijo *), html.light .hover\:text-red-100:hover:not(.tema-fijo *), html.light .dark\:text-red-100:not(.tema-fijo *) { color: theme('colors.red.800'); }
+html.light .text-red-200:not(.tema-fijo *), html.light .hover\:text-red-200:hover:not(.tema-fijo *), html.light .dark\:text-red-200:not(.tema-fijo *) { color: theme('colors.red.800'); }
+html.light .text-red-300:not(.tema-fijo *), html.light .hover\:text-red-300:hover:not(.tema-fijo *), html.light .dark\:text-red-300:not(.tema-fijo *) { color: theme('colors.red.700'); }
+html.light .text-red-400:not(.tema-fijo *), html.light .hover\:text-red-400:hover:not(.tema-fijo *), html.light .dark\:text-red-400:not(.tema-fijo *) { color: theme('colors.red.700'); }
+html.light .text-orange-50:not(.tema-fijo *), html.light .hover\:text-orange-50:hover:not(.tema-fijo *), html.light .dark\:text-orange-50:not(.tema-fijo *) { color: theme('colors.orange.800'); }
+html.light .text-orange-100:not(.tema-fijo *), html.light .hover\:text-orange-100:hover:not(.tema-fijo *), html.light .dark\:text-orange-100:not(.tema-fijo *) { color: theme('colors.orange.800'); }
+html.light .text-orange-200:not(.tema-fijo *), html.light .hover\:text-orange-200:hover:not(.tema-fijo *), html.light .dark\:text-orange-200:not(.tema-fijo *) { color: theme('colors.orange.800'); }
+html.light .text-orange-300:not(.tema-fijo *), html.light .hover\:text-orange-300:hover:not(.tema-fijo *), html.light .dark\:text-orange-300:not(.tema-fijo *) { color: theme('colors.orange.700'); }
+html.light .text-orange-400:not(.tema-fijo *), html.light .hover\:text-orange-400:hover:not(.tema-fijo *), html.light .dark\:text-orange-400:not(.tema-fijo *) { color: theme('colors.orange.700'); }
+html.light .text-amber-50:not(.tema-fijo *), html.light .hover\:text-amber-50:hover:not(.tema-fijo *), html.light .dark\:text-amber-50:not(.tema-fijo *) { color: theme('colors.amber.800'); }
+html.light .text-amber-100:not(.tema-fijo *), html.light .hover\:text-amber-100:hover:not(.tema-fijo *), html.light .dark\:text-amber-100:not(.tema-fijo *) { color: theme('colors.amber.800'); }
+html.light .text-amber-200:not(.tema-fijo *), html.light .hover\:text-amber-200:hover:not(.tema-fijo *), html.light .dark\:text-amber-200:not(.tema-fijo *) { color: theme('colors.amber.800'); }
+html.light .text-amber-300:not(.tema-fijo *), html.light .hover\:text-amber-300:hover:not(.tema-fijo *), html.light .dark\:text-amber-300:not(.tema-fijo *) { color: theme('colors.amber.700'); }
+html.light .text-amber-400:not(.tema-fijo *), html.light .hover\:text-amber-400:hover:not(.tema-fijo *), html.light .dark\:text-amber-400:not(.tema-fijo *) { color: theme('colors.amber.700'); }
+html.light .text-yellow-50:not(.tema-fijo *), html.light .hover\:text-yellow-50:hover:not(.tema-fijo *), html.light .dark\:text-yellow-50:not(.tema-fijo *) { color: theme('colors.yellow.800'); }
+html.light .text-yellow-100:not(.tema-fijo *), html.light .hover\:text-yellow-100:hover:not(.tema-fijo *), html.light .dark\:text-yellow-100:not(.tema-fijo *) { color: theme('colors.yellow.800'); }
+html.light .text-yellow-200:not(.tema-fijo *), html.light .hover\:text-yellow-200:hover:not(.tema-fijo *), html.light .dark\:text-yellow-200:not(.tema-fijo *) { color: theme('colors.yellow.800'); }
+html.light .text-yellow-300:not(.tema-fijo *), html.light .hover\:text-yellow-300:hover:not(.tema-fijo *), html.light .dark\:text-yellow-300:not(.tema-fijo *) { color: theme('colors.yellow.700'); }
+html.light .text-yellow-400:not(.tema-fijo *), html.light .hover\:text-yellow-400:hover:not(.tema-fijo *), html.light .dark\:text-yellow-400:not(.tema-fijo *) { color: theme('colors.yellow.700'); }
+html.light .text-lime-50:not(.tema-fijo *), html.light .hover\:text-lime-50:hover:not(.tema-fijo *), html.light .dark\:text-lime-50:not(.tema-fijo *) { color: theme('colors.lime.800'); }
+html.light .text-lime-100:not(.tema-fijo *), html.light .hover\:text-lime-100:hover:not(.tema-fijo *), html.light .dark\:text-lime-100:not(.tema-fijo *) { color: theme('colors.lime.800'); }
+html.light .text-lime-200:not(.tema-fijo *), html.light .hover\:text-lime-200:hover:not(.tema-fijo *), html.light .dark\:text-lime-200:not(.tema-fijo *) { color: theme('colors.lime.800'); }
+html.light .text-lime-300:not(.tema-fijo *), html.light .hover\:text-lime-300:hover:not(.tema-fijo *), html.light .dark\:text-lime-300:not(.tema-fijo *) { color: theme('colors.lime.700'); }
+html.light .text-lime-400:not(.tema-fijo *), html.light .hover\:text-lime-400:hover:not(.tema-fijo *), html.light .dark\:text-lime-400:not(.tema-fijo *) { color: theme('colors.lime.700'); }
+html.light .text-green-50:not(.tema-fijo *), html.light .hover\:text-green-50:hover:not(.tema-fijo *), html.light .dark\:text-green-50:not(.tema-fijo *) { color: theme('colors.green.800'); }
+html.light .text-green-100:not(.tema-fijo *), html.light .hover\:text-green-100:hover:not(.tema-fijo *), html.light .dark\:text-green-100:not(.tema-fijo *) { color: theme('colors.green.800'); }
+html.light .text-green-200:not(.tema-fijo *), html.light .hover\:text-green-200:hover:not(.tema-fijo *), html.light .dark\:text-green-200:not(.tema-fijo *) { color: theme('colors.green.800'); }
+html.light .text-green-300:not(.tema-fijo *), html.light .hover\:text-green-300:hover:not(.tema-fijo *), html.light .dark\:text-green-300:not(.tema-fijo *) { color: theme('colors.green.700'); }
+html.light .text-green-400:not(.tema-fijo *), html.light .hover\:text-green-400:hover:not(.tema-fijo *), html.light .dark\:text-green-400:not(.tema-fijo *) { color: theme('colors.green.700'); }
+html.light .text-emerald-50:not(.tema-fijo *), html.light .hover\:text-emerald-50:hover:not(.tema-fijo *), html.light .dark\:text-emerald-50:not(.tema-fijo *) { color: theme('colors.emerald.800'); }
+html.light .text-emerald-100:not(.tema-fijo *), html.light .hover\:text-emerald-100:hover:not(.tema-fijo *), html.light .dark\:text-emerald-100:not(.tema-fijo *) { color: theme('colors.emerald.800'); }
+html.light .text-emerald-200:not(.tema-fijo *), html.light .hover\:text-emerald-200:hover:not(.tema-fijo *), html.light .dark\:text-emerald-200:not(.tema-fijo *) { color: theme('colors.emerald.800'); }
+html.light .text-emerald-300:not(.tema-fijo *), html.light .hover\:text-emerald-300:hover:not(.tema-fijo *), html.light .dark\:text-emerald-300:not(.tema-fijo *) { color: theme('colors.emerald.700'); }
+html.light .text-emerald-400:not(.tema-fijo *), html.light .hover\:text-emerald-400:hover:not(.tema-fijo *), html.light .dark\:text-emerald-400:not(.tema-fijo *) { color: theme('colors.emerald.700'); }
+html.light .text-teal-50:not(.tema-fijo *), html.light .hover\:text-teal-50:hover:not(.tema-fijo *), html.light .dark\:text-teal-50:not(.tema-fijo *) { color: theme('colors.teal.800'); }
+html.light .text-teal-100:not(.tema-fijo *), html.light .hover\:text-teal-100:hover:not(.tema-fijo *), html.light .dark\:text-teal-100:not(.tema-fijo *) { color: theme('colors.teal.800'); }
+html.light .text-teal-200:not(.tema-fijo *), html.light .hover\:text-teal-200:hover:not(.tema-fijo *), html.light .dark\:text-teal-200:not(.tema-fijo *) { color: theme('colors.teal.800'); }
+html.light .text-teal-300:not(.tema-fijo *), html.light .hover\:text-teal-300:hover:not(.tema-fijo *), html.light .dark\:text-teal-300:not(.tema-fijo *) { color: theme('colors.teal.700'); }
+html.light .text-teal-400:not(.tema-fijo *), html.light .hover\:text-teal-400:hover:not(.tema-fijo *), html.light .dark\:text-teal-400:not(.tema-fijo *) { color: theme('colors.teal.700'); }
+html.light .text-cyan-50:not(.tema-fijo *), html.light .hover\:text-cyan-50:hover:not(.tema-fijo *), html.light .dark\:text-cyan-50:not(.tema-fijo *) { color: theme('colors.cyan.800'); }
+html.light .text-cyan-100:not(.tema-fijo *), html.light .hover\:text-cyan-100:hover:not(.tema-fijo *), html.light .dark\:text-cyan-100:not(.tema-fijo *) { color: theme('colors.cyan.800'); }
+html.light .text-cyan-200:not(.tema-fijo *), html.light .hover\:text-cyan-200:hover:not(.tema-fijo *), html.light .dark\:text-cyan-200:not(.tema-fijo *) { color: theme('colors.cyan.800'); }
+html.light .text-cyan-300:not(.tema-fijo *), html.light .hover\:text-cyan-300:hover:not(.tema-fijo *), html.light .dark\:text-cyan-300:not(.tema-fijo *) { color: theme('colors.cyan.700'); }
+html.light .text-cyan-400:not(.tema-fijo *), html.light .hover\:text-cyan-400:hover:not(.tema-fijo *), html.light .dark\:text-cyan-400:not(.tema-fijo *) { color: theme('colors.cyan.700'); }
+html.light .text-sky-50:not(.tema-fijo *), html.light .hover\:text-sky-50:hover:not(.tema-fijo *), html.light .dark\:text-sky-50:not(.tema-fijo *) { color: theme('colors.sky.800'); }
+html.light .text-sky-100:not(.tema-fijo *), html.light .hover\:text-sky-100:hover:not(.tema-fijo *), html.light .dark\:text-sky-100:not(.tema-fijo *) { color: theme('colors.sky.800'); }
+html.light .text-sky-200:not(.tema-fijo *), html.light .hover\:text-sky-200:hover:not(.tema-fijo *), html.light .dark\:text-sky-200:not(.tema-fijo *) { color: theme('colors.sky.800'); }
+html.light .text-sky-300:not(.tema-fijo *), html.light .hover\:text-sky-300:hover:not(.tema-fijo *), html.light .dark\:text-sky-300:not(.tema-fijo *) { color: theme('colors.sky.700'); }
+html.light .text-sky-400:not(.tema-fijo *), html.light .hover\:text-sky-400:hover:not(.tema-fijo *), html.light .dark\:text-sky-400:not(.tema-fijo *) { color: theme('colors.sky.700'); }
+html.light .text-blue-50:not(.tema-fijo *), html.light .hover\:text-blue-50:hover:not(.tema-fijo *), html.light .dark\:text-blue-50:not(.tema-fijo *) { color: theme('colors.blue.800'); }
+html.light .text-blue-100:not(.tema-fijo *), html.light .hover\:text-blue-100:hover:not(.tema-fijo *), html.light .dark\:text-blue-100:not(.tema-fijo *) { color: theme('colors.blue.800'); }
+html.light .text-blue-200:not(.tema-fijo *), html.light .hover\:text-blue-200:hover:not(.tema-fijo *), html.light .dark\:text-blue-200:not(.tema-fijo *) { color: theme('colors.blue.800'); }
+html.light .text-blue-300:not(.tema-fijo *), html.light .hover\:text-blue-300:hover:not(.tema-fijo *), html.light .dark\:text-blue-300:not(.tema-fijo *) { color: theme('colors.blue.700'); }
+html.light .text-blue-400:not(.tema-fijo *), html.light .hover\:text-blue-400:hover:not(.tema-fijo *), html.light .dark\:text-blue-400:not(.tema-fijo *) { color: theme('colors.blue.700'); }
+html.light .text-indigo-50:not(.tema-fijo *), html.light .hover\:text-indigo-50:hover:not(.tema-fijo *), html.light .dark\:text-indigo-50:not(.tema-fijo *) { color: theme('colors.indigo.800'); }
+html.light .text-indigo-100:not(.tema-fijo *), html.light .hover\:text-indigo-100:hover:not(.tema-fijo *), html.light .dark\:text-indigo-100:not(.tema-fijo *) { color: theme('colors.indigo.800'); }
+html.light .text-indigo-200:not(.tema-fijo *), html.light .hover\:text-indigo-200:hover:not(.tema-fijo *), html.light .dark\:text-indigo-200:not(.tema-fijo *) { color: theme('colors.indigo.800'); }
+html.light .text-indigo-300:not(.tema-fijo *), html.light .hover\:text-indigo-300:hover:not(.tema-fijo *), html.light .dark\:text-indigo-300:not(.tema-fijo *) { color: theme('colors.indigo.700'); }
+html.light .text-indigo-400:not(.tema-fijo *), html.light .hover\:text-indigo-400:hover:not(.tema-fijo *), html.light .dark\:text-indigo-400:not(.tema-fijo *) { color: theme('colors.indigo.700'); }
+html.light .text-violet-50:not(.tema-fijo *), html.light .hover\:text-violet-50:hover:not(.tema-fijo *), html.light .dark\:text-violet-50:not(.tema-fijo *) { color: theme('colors.violet.800'); }
+html.light .text-violet-100:not(.tema-fijo *), html.light .hover\:text-violet-100:hover:not(.tema-fijo *), html.light .dark\:text-violet-100:not(.tema-fijo *) { color: theme('colors.violet.800'); }
+html.light .text-violet-200:not(.tema-fijo *), html.light .hover\:text-violet-200:hover:not(.tema-fijo *), html.light .dark\:text-violet-200:not(.tema-fijo *) { color: theme('colors.violet.800'); }
+html.light .text-violet-300:not(.tema-fijo *), html.light .hover\:text-violet-300:hover:not(.tema-fijo *), html.light .dark\:text-violet-300:not(.tema-fijo *) { color: theme('colors.violet.700'); }
+html.light .text-violet-400:not(.tema-fijo *), html.light .hover\:text-violet-400:hover:not(.tema-fijo *), html.light .dark\:text-violet-400:not(.tema-fijo *) { color: theme('colors.violet.700'); }
+html.light .text-purple-50:not(.tema-fijo *), html.light .hover\:text-purple-50:hover:not(.tema-fijo *), html.light .dark\:text-purple-50:not(.tema-fijo *) { color: theme('colors.purple.800'); }
+html.light .text-purple-100:not(.tema-fijo *), html.light .hover\:text-purple-100:hover:not(.tema-fijo *), html.light .dark\:text-purple-100:not(.tema-fijo *) { color: theme('colors.purple.800'); }
+html.light .text-purple-200:not(.tema-fijo *), html.light .hover\:text-purple-200:hover:not(.tema-fijo *), html.light .dark\:text-purple-200:not(.tema-fijo *) { color: theme('colors.purple.800'); }
+html.light .text-purple-300:not(.tema-fijo *), html.light .hover\:text-purple-300:hover:not(.tema-fijo *), html.light .dark\:text-purple-300:not(.tema-fijo *) { color: theme('colors.purple.700'); }
+html.light .text-purple-400:not(.tema-fijo *), html.light .hover\:text-purple-400:hover:not(.tema-fijo *), html.light .dark\:text-purple-400:not(.tema-fijo *) { color: theme('colors.purple.700'); }
+html.light .text-fuchsia-50:not(.tema-fijo *), html.light .hover\:text-fuchsia-50:hover:not(.tema-fijo *), html.light .dark\:text-fuchsia-50:not(.tema-fijo *) { color: theme('colors.fuchsia.800'); }
+html.light .text-fuchsia-100:not(.tema-fijo *), html.light .hover\:text-fuchsia-100:hover:not(.tema-fijo *), html.light .dark\:text-fuchsia-100:not(.tema-fijo *) { color: theme('colors.fuchsia.800'); }
+html.light .text-fuchsia-200:not(.tema-fijo *), html.light .hover\:text-fuchsia-200:hover:not(.tema-fijo *), html.light .dark\:text-fuchsia-200:not(.tema-fijo *) { color: theme('colors.fuchsia.800'); }
+html.light .text-fuchsia-300:not(.tema-fijo *), html.light .hover\:text-fuchsia-300:hover:not(.tema-fijo *), html.light .dark\:text-fuchsia-300:not(.tema-fijo *) { color: theme('colors.fuchsia.700'); }
+html.light .text-fuchsia-400:not(.tema-fijo *), html.light .hover\:text-fuchsia-400:hover:not(.tema-fijo *), html.light .dark\:text-fuchsia-400:not(.tema-fijo *) { color: theme('colors.fuchsia.700'); }
+html.light .text-pink-50:not(.tema-fijo *), html.light .hover\:text-pink-50:hover:not(.tema-fijo *), html.light .dark\:text-pink-50:not(.tema-fijo *) { color: theme('colors.pink.800'); }
+html.light .text-pink-100:not(.tema-fijo *), html.light .hover\:text-pink-100:hover:not(.tema-fijo *), html.light .dark\:text-pink-100:not(.tema-fijo *) { color: theme('colors.pink.800'); }
+html.light .text-pink-200:not(.tema-fijo *), html.light .hover\:text-pink-200:hover:not(.tema-fijo *), html.light .dark\:text-pink-200:not(.tema-fijo *) { color: theme('colors.pink.800'); }
+html.light .text-pink-300:not(.tema-fijo *), html.light .hover\:text-pink-300:hover:not(.tema-fijo *), html.light .dark\:text-pink-300:not(.tema-fijo *) { color: theme('colors.pink.700'); }
+html.light .text-pink-400:not(.tema-fijo *), html.light .hover\:text-pink-400:hover:not(.tema-fijo *), html.light .dark\:text-pink-400:not(.tema-fijo *) { color: theme('colors.pink.700'); }
+html.light .text-rose-50:not(.tema-fijo *), html.light .hover\:text-rose-50:hover:not(.tema-fijo *), html.light .dark\:text-rose-50:not(.tema-fijo *) { color: theme('colors.rose.800'); }
+html.light .text-rose-100:not(.tema-fijo *), html.light .hover\:text-rose-100:hover:not(.tema-fijo *), html.light .dark\:text-rose-100:not(.tema-fijo *) { color: theme('colors.rose.800'); }
+html.light .text-rose-200:not(.tema-fijo *), html.light .hover\:text-rose-200:hover:not(.tema-fijo *), html.light .dark\:text-rose-200:not(.tema-fijo *) { color: theme('colors.rose.800'); }
+html.light .text-rose-300:not(.tema-fijo *), html.light .hover\:text-rose-300:hover:not(.tema-fijo *), html.light .dark\:text-rose-300:not(.tema-fijo *) { color: theme('colors.rose.700'); }
+html.light .text-rose-400:not(.tema-fijo *), html.light .hover\:text-rose-400:hover:not(.tema-fijo *), html.light .dark\:text-rose-400:not(.tema-fijo *) { color: theme('colors.rose.700'); }

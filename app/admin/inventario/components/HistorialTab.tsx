@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { listarMovimientos, MovimientoInventario } from '@/lib/api/movimientos';
 import { getLocales, Local } from '@/lib/api/locales';
 import DataList from '@/components/ui/DataList';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 
 export function HistorialTab({ onVerConteo, localPropio = null, filtroCompartido = FILTRO_VACIO }: { onVerConteo?: (conteoId: number) => void; localPropio?: number | null; filtroCompartido?: FiltroCompartido } = {}) {
   const [movimientos, setMovimientos] = useState<MovimientoInventario[]>([]);
@@ -95,58 +96,49 @@ export function HistorialTab({ onVerConteo, localPropio = null, filtroCompartido
     <div className="space-y-6">
 
       {/* Filtros */}
-      <div className="bg-slate-800 rounded-lg p-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Buscar producto
-            </label>
-            <input
-              type="text"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar producto o SKU..."
-              className="w-full bg-slate-700 text-white placeholder-gray-400 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-
-          {/* Usuario de tienda: el backend ya limita a su local (add-inventario-alcance-por-local) */}
-          {!localPropio && (<div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Filtrar por Local
-            </label>
-            <select
-              value={filtroLocal}
-              onChange={(e) => setFiltroLocal(Number(e.target.value))}
-              className="w-full bg-slate-700 text-white rounded-lg px-4 py-2 focus:ring-2 focus:ring-primary"
-            >
-              <option value={0}>Todos los locales</option>
-              {locales.map(local => (
-                <option key={local.id} value={local.id}>
-                  {local.nombre}
-                </option>
-              ))}
-            </select>
-          </div>)}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Filtrar por Tipo
-            </label>
-            <select
-              value={filtroTipo}
-              onChange={(e) => setFiltroTipo(e.target.value)}
-              className="w-full bg-slate-700 text-white rounded-lg px-4 py-2 focus:ring-2 focus:ring-primary"
-            >
-              <option value="">Todos los tipos</option>
-              <option value="TRANSFERENCIA">Transferencia</option>
-              <option value="PEDIDO">Pedido</option>
-              <option value="AJUSTE">Ajuste</option>
-              <option value="MERMA">Merma</option>
-              <option value="AJUSTE_CONTEO">Ajuste por conteo</option>
-            </select>
-          </div>
-        </div>
+      <div className={filtroFilaCls}>
+        <input
+          type="text"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar producto o SKU..."
+          className={`${filtroInputCls} w-full sm:w-72`}
+        />
+        {/* Usuario de tienda: el backend ya limita a su local (add-inventario-alcance-por-local) */}
+        {!localPropio && (
+          <select
+            value={filtroLocal}
+            onChange={(e) => setFiltroLocal(Number(e.target.value))}
+            className={filtroInputCls}
+          >
+            <option value={0}>Todos los locales</option>
+            {locales.map(local => (
+              <option key={local.id} value={local.id}>
+                {local.nombre}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          value={filtroTipo}
+          onChange={(e) => setFiltroTipo(e.target.value)}
+          className={filtroInputCls}
+        >
+          <option value="">Todos los tipos</option>
+          <option value="TRANSFERENCIA">Transferencia</option>
+          <option value="PEDIDO">Pedido</option>
+          <option value="AJUSTE">Ajuste</option>
+          <option value="MERMA">Merma</option>
+          <option value="AJUSTE_CONTEO">Ajuste por conteo</option>
+        </select>
+        {(busqueda || (!localPropio && filtroLocal) || filtroTipo) && (
+          <button
+            onClick={() => { setBusqueda(''); if (!localPropio) setFiltroLocal(0); setFiltroTipo(''); }}
+            className={limpiarFiltrosCls}
+          >
+            Limpiar filtros
+          </button>
+        )}
       </div>
 
       {/* Estadísticas */}

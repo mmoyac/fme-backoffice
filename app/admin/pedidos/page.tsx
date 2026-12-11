@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { listarPedidos, Pedido } from '@/lib/api/pedidos';
@@ -56,6 +57,37 @@ export default function PedidosPage() {
   useEffect(() => {
     cargarPedidos();
   }, [filtroEstado, filtroModalidad, filtroEntregado, filtroPagado]);
+
+  // Filtros en cliente (búsqueda y rango de fechas) sobre lo que trae el backend
+  const [busqueda, setBusqueda] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const hayFiltros = !!(busqueda || filtroEstado || filtroModalidad || filtroEntregado || filtroPagado || fechaDesde || fechaHasta);
+  const limpiarFiltros = () => {
+    setBusqueda(''); setFiltroEstado(''); setFiltroModalidad(''); setFiltroEntregado('');
+    setFiltroPagado(''); setFechaDesde(''); setFechaHasta('');
+  };
+  // Fecha local (YYYY-MM-DD) del pedido, para comparar con los <input type="date">
+  const fechaLocal = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const pedidosFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return pedidos.filter((p) => {
+      if (fechaDesde || fechaHasta) {
+        const f = fechaLocal(p.fecha_pedido);
+        if (fechaDesde && f < fechaDesde) return false;
+        if (fechaHasta && f > fechaHasta) return false;
+      }
+      if (q) {
+        const texto = [`#${p.numero_pedido}`, p.cliente?.nombre, p.cliente?.email, p.cliente?.telefono]
+          .filter(Boolean).join(' ').toLowerCase();
+        if (!texto.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [pedidos, busqueda, fechaDesde, fechaHasta]);
 
   const getEstadoBadge = (estado: string) => {
     const estadoObj = estados.find(e => e.value === estado);
@@ -230,72 +262,84 @@ export default function PedidosPage() {
     <div className="space-y-6">
       <PageHeader title="Pedidos" subtitle="Gestión de pedidos regulares y cajas variables" />
 
-      {/* Filtros */}
-      <div className="bg-slate-800 rounded-lg p-4 -mt-2">
-        <div className="flex flex-wrap gap-2 items-center">
-          <span className="text-gray-400 font-semibold w-full sm:w-auto">Filtrar por estado:</span>
-          {estados.map((estado) => (
-            <button
-              key={estado.value}
-              onClick={() => setFiltroEstado(estado.value)}
-              className={`px-3 sm:px-4 py-2 rounded-lg transition-all text-sm sm:text-base ${
-                filtroEstado === estado.value ? 'bg-primary text-white' : 'bg-slate-700 text-gray-300 hover:bg-slate-600'
-              }`}
-            >
-              {estado.label}
-            </button>
+      {/* Filtros (mismo estándar que Compras) */}
+      <div className={`-mt-2 ${filtroFilaCls}`}>
+        <input
+          type="text"
+          placeholder="Buscar por N° de pedido o cliente..."
+          className={`${filtroInputCls} w-full sm:w-72`}
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <select aria-label="Estado" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} className={filtroInputCls}>
+          <option value="">Todos los estados</option>
+          {estados.filter((e) => e.value).map((e) => (
+            <option key={e.value} value={e.value}>{e.label}</option>
           ))}
-        </div>
-        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:items-center mt-3">
-          <span className="text-gray-400 font-semibold">Entrega:</span>
-          <select
-            value={filtroModalidad}
-            onChange={(e) => setFiltroModalidad(e.target.value as '' | 'RETIRO' | 'DESPACHO')}
-            className="bg-slate-700 text-white rounded-lg px-3 py-2"
-          >
-            <option value="">Retiro y despacho</option>
-            <option value="RETIRO">🏪 Retiro en local</option>
-            <option value="DESPACHO">🚚 Despacho</option>
-          </select>
-          <select
-            value={filtroEntregado}
-            onChange={(e) => setFiltroEntregado(e.target.value as '' | 'si' | 'no')}
-            className="bg-slate-700 text-white rounded-lg px-3 py-2"
-          >
-            <option value="">Entregados y pendientes</option>
-            <option value="no">Pendientes de entrega</option>
-            <option value="si">Entregados</option>
-          </select>
-          <select
-            value={filtroPagado}
-            onChange={(e) => setFiltroPagado(e.target.value as '' | 'si' | 'no')}
-            className="bg-slate-700 text-white rounded-lg px-3 py-2"
-          >
-            <option value="">Pagados y por pagar</option>
-            <option value="si">Pagados</option>
-            <option value="no">Por pagar</option>
-          </select>
-        </div>
+        </select>
+        <select
+          aria-label="Modalidad de entrega"
+          value={filtroModalidad}
+          onChange={(e) => setFiltroModalidad(e.target.value as '' | 'RETIRO' | 'DESPACHO')}
+          className={filtroInputCls}
+        >
+          <option value="">Retiro y despacho</option>
+          <option value="RETIRO">🏪 Retiro en local</option>
+          <option value="DESPACHO">🚚 Despacho</option>
+        </select>
+        <select
+          aria-label="Entrega"
+          value={filtroEntregado}
+          onChange={(e) => setFiltroEntregado(e.target.value as '' | 'si' | 'no')}
+          className={filtroInputCls}
+        >
+          <option value="">Entregados y pendientes</option>
+          <option value="no">Pendientes de entrega</option>
+          <option value="si">Entregados</option>
+        </select>
+        <select
+          aria-label="Pago"
+          value={filtroPagado}
+          onChange={(e) => setFiltroPagado(e.target.value as '' | 'si' | 'no')}
+          className={filtroInputCls}
+        >
+          <option value="">Pagados y por pagar</option>
+          <option value="si">Pagados</option>
+          <option value="no">Por pagar</option>
+        </select>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Desde
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-400">
+          Hasta
+          <input type="date" className={`${filtroInputCls} flex-1`} value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} />
+        </label>
+        {hayFiltros && (
+          <button type="button" onClick={limpiarFiltros} className={limpiarFiltrosCls}>
+            Limpiar filtros
+          </button>
+        )}
       </div>
 
       {/* Estadísticas rápidas */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Total Pedidos</p>
-          <p className="text-2xl font-bold text-white">{pedidos.length}</p>
+          <p className="text-2xl font-bold text-white">{pedidosFiltrados.length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Pendientes</p>
-          <p className="text-2xl font-bold text-yellow-500">{pedidos.filter((p) => p.estado === 'PENDIENTE').length}</p>
+          <p className="text-2xl font-bold text-yellow-500">{pedidosFiltrados.filter((p) => p.estado === 'PENDIENTE').length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">En Preparación</p>
-          <p className="text-2xl font-bold text-purple-500">{pedidos.filter((p) => p.estado === 'EN_PREPARACION').length}</p>
+          <p className="text-2xl font-bold text-purple-500">{pedidosFiltrados.filter((p) => p.estado === 'EN_PREPARACION').length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4 min-w-0">
           <p className="text-sm text-gray-400">Total Ventas</p>
           <p className="text-xl md:text-2xl font-bold text-green-500 break-all">
-            {pesos(pedidos.reduce((sum, p) => sum + totalDe(p), 0))}
+            {pesos(pedidosFiltrados.reduce((sum, p) => sum + totalDe(p), 0))}
           </p>
         </div>
       </div>
@@ -303,7 +347,7 @@ export default function PedidosPage() {
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 px-4 py-3 rounded-lg">{error}</div>}
 
       <DataList
-        items={pedidos}
+        items={pedidosFiltrados}
         loading={loading}
         getKey={(p) => p.id}
         columns={columnas}

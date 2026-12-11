@@ -99,12 +99,18 @@ export default function PreciosPage() {
 
     try {
       if (editingPrecio) {
-        // Actualizar precio existente
+        // Actualizar precio existente; si hay más locales, preguntar si se aplica a todos
+        const aplicarTodos = locales.length > 1 && confirm(
+          `¿Aplicar este precio ($${formData.monto_precio.toLocaleString('es-CL')} por ${getUnidadNombre(formData.unidad_medida_id)}) ` +
+          `a todos los demás locales?\n\nAceptar: se aplica a todos los locales activos.\n` +
+          `Cancelar: solo se cambia en ${getLocalNombre(formData.local_id)}.`
+        );
         await updatePrecio(
           formData.producto_id,
           formData.local_id,
           formData.unidad_medida_id,
-          formData.monto_precio
+          formData.monto_precio,
+          aplicarTodos
         );
       } else {
         // Crear nuevo precio
@@ -410,6 +416,13 @@ export default function PreciosPage() {
                   required
                 />
               </div>
+
+              {!editingPrecio && (
+                <p className="text-xs text-gray-400">
+                  Si es el primer precio del producto en esta unidad, se copiará a todos los locales activos.
+                  Después puedes ajustar cada local por separado.
+                </p>
+              )}
 
               <div className="flex gap-3 pt-4">
                 <button

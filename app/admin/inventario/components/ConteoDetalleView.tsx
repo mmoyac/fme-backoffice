@@ -1,4 +1,5 @@
 'use client';
+import { filtroInputCls, filtroFilaCls } from '@/components/ui/filtros';
 
 import { useEffect, useMemo, useState } from 'react';
 import { getCategorias, CategoriaProducto } from '@/lib/api/maestras';
@@ -233,17 +234,18 @@ export function ConteoDetalleView({ conteoId, onVolver }: { conteoId: number; on
       )}
 
       {/* Filtros */}
-      <div className="flex flex-wrap gap-3 items-center">
+      <div className={filtroFilaCls}>
         <input
+          type="text"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar producto o SKU"
-          className="flex-1 min-w-[200px] bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+          placeholder="Buscar producto o SKU..."
+          className={`${filtroInputCls} w-full sm:w-72`}
         />
         <select
           value={filtroCategoria}
           onChange={(e) => setFiltroCategoria(Number(e.target.value))}
-          className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+          className={filtroInputCls}
         >
           <option value={0}>Todas las categorías</option>
           {categorias.map((c) => (

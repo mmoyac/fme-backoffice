@@ -6,6 +6,7 @@ import { getLocales, Local } from '@/lib/api/locales';
 import { ConteoResumen, iniciarConteo, listarConteos, TipoConteo } from '@/lib/api/conteos';
 import { ConteoDetalleView } from './ConteoDetalleView';
 import DataList from '@/components/ui/DataList';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 
 export const ESTADO_CONTEO: Record<string, { label: string; color: string }> = {
   EN_PROCESO: { label: 'En proceso', color: 'bg-yellow-500' },
@@ -90,13 +91,13 @@ export function ConteoTab({ conteoInicialId, localPropio = null, filtroCompartid
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3 items-end justify-between">
-        <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className={filtroFilaCls}>
           {!localPropio && (
           <select
             value={filtroLocal}
             onChange={(e) => setFiltroLocal(Number(e.target.value))}
-            className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+            className={filtroInputCls}
           >
             <option value={0}>Todos los locales</option>
             {locales.map((l) => (
@@ -107,13 +108,21 @@ export function ConteoTab({ conteoInicialId, localPropio = null, filtroCompartid
           <select
             value={filtroEstado}
             onChange={(e) => setFiltroEstado(e.target.value)}
-            className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+            className={filtroInputCls}
           >
             <option value="">Todos los estados</option>
             <option value="EN_PROCESO">En proceso</option>
             <option value="FINALIZADO">Finalizado</option>
             <option value="CANCELADO">Cancelado</option>
           </select>
+          {((!localPropio && filtroLocal) || filtroEstado) ? (
+            <button
+              onClick={() => { if (!localPropio) setFiltroLocal(0); setFiltroEstado(''); }}
+              className={limpiarFiltrosCls}
+            >
+              Limpiar filtros
+            </button>
+          ) : null}
         </div>
         <button
           onClick={() => { setModal(true); setErrorModal(''); if (localPropio) setNuevoLocal(localPropio); }}

@@ -164,3 +164,58 @@ export async function getPorEntregar(): Promise<PorEntregar> {
   if (!response.ok) throw new Error('Error al obtener pedidos por entregar');
   return response.json();
 }
+
+// KPIs de clientes para gerencia (GET /api/dashboard/clientes?dias=N)
+export interface ResumenClientesPeriodo {
+  clientes_activos: number;
+  clientes_nuevos: number;
+  clientes_recurrentes: number;
+  pedidos: number;
+  ventas: number;
+  ticket_promedio: number;
+  ventas_por_cliente: number;
+  pedidos_por_cliente: number;
+  tasa_recurrencia: number;
+}
+
+export interface FilaDistribucion {
+  nombre: string;
+  pedidos: number;
+  ventas: number;
+  clientes: number;
+  porcentaje: number;
+}
+
+export interface ClienteKpi {
+  id: number;
+  nombre: string;
+  es_empresa?: boolean;
+  email?: string | null;
+  telefono?: string | null;
+}
+
+export interface KpisClientes {
+  periodo: { dias: number; desde: string; hasta: string };
+  actual: ResumenClientesPeriodo;
+  anterior: ResumenClientesPeriodo;
+  concentracion_top10: number;
+  clientes_en_riesgo: number;
+  distribucion: {
+    canal: FilaDistribucion[];
+    medio_pago: FilaDistribucion[];
+    local: FilaDistribucion[];
+    modalidad: FilaDistribucion[];
+    comuna_despacho: FilaDistribucion[];
+    tipo_cliente: FilaDistribucion[];
+  };
+  top_clientes: (ClienteKpi & { pedidos: number; ventas: number; participacion: number; ultima_compra: string | null })[];
+  en_riesgo: (ClienteKpi & { ultima_compra: string | null; dias_sin_comprar: number; pedidos_historicos: number; ventas_historicas: number })[];
+}
+
+export async function getKpisClientes(dias = 30): Promise<KpisClientes> {
+  const response = await fetch(`${API_URL}/api/dashboard/clientes?dias=${dias}`, {
+    headers: AuthService.getAuthHeaders(),
+  });
+  if (!response.ok) throw new Error('Error al obtener KPIs de clientes');
+  return response.json();
+}

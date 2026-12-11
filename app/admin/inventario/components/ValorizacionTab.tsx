@@ -5,6 +5,7 @@ import { FiltroCompartido, FILTRO_VACIO } from './filtroCompartido';
 import { useEffect, useState } from 'react';
 import { getLocales, Local } from '@/lib/api/locales';
 import { getCategorias, CategoriaProducto } from '@/lib/api/maestras';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 import { descargarValorizacionExcel, obtenerValorizacion, Valorizacion } from '@/lib/api/valorizacion';
 
 const clp = (v: number | null | undefined) =>
@@ -102,13 +103,20 @@ export function ValorizacionTab({ localPropio = null, filtroCompartido = FILTRO_
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3 items-end justify-between">
-        <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className={filtroFilaCls}>
+          <input
+            type="text"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar producto o SKU..."
+            className={`${filtroInputCls} w-full sm:w-72`}
+          />
           {!localPropio && (
             <select
               value={filtroLocal}
               onChange={(e) => setFiltroLocal(Number(e.target.value))}
-              className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+              className={filtroInputCls}
             >
               <option value={0}>Todos los locales</option>
               {locales.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
@@ -117,17 +125,19 @@ export function ValorizacionTab({ localPropio = null, filtroCompartido = FILTRO_
           <select
             value={filtroCategoria}
             onChange={(e) => setFiltroCategoria(Number(e.target.value))}
-            className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2"
+            className={filtroInputCls}
           >
             <option value={0}>Todas las categorías</option>
             {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar producto o SKU..."
-            className="bg-slate-800 border border-slate-600 text-white rounded-lg px-3 py-2 w-64"
-          />
+          {(busqueda || (!localPropio && filtroLocal) || filtroCategoria) ? (
+            <button
+              onClick={() => { setBusqueda(''); if (!localPropio) setFiltroLocal(0); setFiltroCategoria(0); }}
+              className={limpiarFiltrosCls}
+            >
+              Limpiar filtros
+            </button>
+          ) : null}
         </div>
         <button
           onClick={exportar}

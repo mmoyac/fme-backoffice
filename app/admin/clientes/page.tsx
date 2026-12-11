@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DataList from '@/components/ui/DataList';
-import { getClientes, deleteCliente, type Cliente } from '@/lib/api/clientes';
+import { getClientes, deleteCliente, descargarClientesExcel, type Cliente } from '@/lib/api/clientes';
+import { filtroInputCls, filtroFilaCls, limpiarFiltrosCls } from '@/components/ui/filtros';
 import type { LocalCliente } from '@/lib/api/localesCliente';
 import { getLocalesCliente, createLocalCliente, updateLocalCliente, deleteLocalCliente, type LocalClienteCreate, type LocalClienteUpdate } from '@/lib/api/localesCliente';
 
@@ -54,19 +55,59 @@ export default function ClientesPage() {
     }
   };
 
+  // Filtros (en cliente: el listado ya trae todos los clientes del tenant)
+  const [filtroTipo, setFiltroTipo] = useState<'' | 'PERSONA' | 'EMPRESA'>('');
+  const [filtroCredito, setFiltroCredito] = useState<'' | 'CON' | 'SIN' | 'CON_DEUDA' | 'CERCA_LIMITE'>('');
+  const [filtroPuntos, setFiltroPuntos] = useState<'' | 'CON' | 'SIN'>('');
+  const [filtroContacto, setFiltroContacto] = useState<'' | 'SIN_EMAIL' | 'SIN_TELEFONO' | 'SIN_RUT'>('');
+  const [exportando, setExportando] = useState(false);
+
+  const hayFiltros = !!(searchTerm || filtroTipo || filtroCredito || filtroPuntos || filtroContacto);
+  const limpiarFiltros = () => {
+    setSearchTerm(''); setFiltroTipo(''); setFiltroCredito(''); setFiltroPuntos(''); setFiltroContacto('');
+  };
+
   const clientesFiltrados = clientes.filter(c => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      c.nombre?.toLowerCase().includes(term) ||
-      c.email?.toLowerCase().includes(term) ||
-      c.telefono?.toLowerCase().includes(term)
-    );
+    if (filtroTipo === 'EMPRESA' && !c.es_empresa) return false;
+    if (filtroTipo === 'PERSONA' && c.es_empresa) return false;
+
+    const tieneCredito = !!c.limite_credito && c.limite_credito > 0;
+    if (filtroCredito === 'CON' && !tieneCredito) return false;
+    if (filtroCredito === 'SIN' && tieneCredito) return false;
+    if (filtroCredito === 'CON_DEUDA' && !((c.credito_usado || 0) > 0)) return false;
+    if (filtroCredito === 'CERCA_LIMITE' && !(calcularPorcentajeUso(c.limite_credito, c.credito_usado) > 80)) return false;
+
+    const tienePuntos = (c.puntos_disponibles || 0) > 0;
+    if (filtroPuntos === 'CON' && !tienePuntos) return false;
+    if (filtroPuntos === 'SIN' && tienePuntos) return false;
+
+    if (filtroContacto === 'SIN_EMAIL' && c.email) return false;
+    if (filtroContacto === 'SIN_TELEFONO' && c.telefono) return false;
+    if (filtroContacto === 'SIN_RUT' && c.rut) return false;
+
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      const texto = [`#${c.id}`, c.nombre, c.apellido, c.email, c.telefono, c.rut, c.razon_social, c.direccion]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (!texto.includes(term)) return false;
+    }
+    return true;
   });
 
+  const handleExportar = async () => {
+    setExportando(true);
+    try {
+      await descargarClientesExcel(clientesFiltrados.map(c => c.id));
+    } catch (err: any) {
+      alert(err.message || 'Error al exportar');
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const calcularEstadisticasPuntos = () => {
-    const clientesConPuntos = clientes.filter(c => c.puntos_disponibles && c.puntos_disponibles > 0).length;
-    const totalPuntosDisponibles = clientes.reduce((sum, c) => sum + (c.puntos_disponibles || 0), 0);
+    const clientesConPuntos = clientesFiltrados.filter(c => c.puntos_disponibles && c.puntos_disponibles > 0).length;
+    const totalPuntosDisponibles = clientesFiltrados.reduce((sum, c) => sum + (c.puntos_disponibles || 0), 0);
     return { clientesConPuntos, totalPuntosDisponibles, valorTotalDisponible: totalPuntosDisponibles };
   };
 
@@ -245,6 +286,14 @@ export default function ClientesPage() {
         <h1 className="text-2xl md:text-3xl font-bold text-white">Gestion de Clientes</h1>
         <div className="flex flex-wrap gap-3">
           <button
+            onClick={handleExportar}
+            disabled={exportando || clientesFiltrados.length === 0}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+            title="Exporta los clientes que se ven con los filtros actuales"
+          >
+            {exportando ? 'Exportando...' : 'Exportar a Excel'}
+          </button>
+          <button
             onClick={() => router.push('/admin/clientes/credito/reportes')}
             className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2"
           >
@@ -265,33 +314,64 @@ export default function ClientesPage() {
         </div>
       )}
 
-      <div className="bg-slate-800 rounded-lg p-4">
+      <div className={filtroFilaCls}>
         <input
           type="text"
-          placeholder="Buscar por nombre, email o telefono..."
+          placeholder="Buscar por nombre, RUT, email o teléfono..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-slate-700 text-white rounded-lg px-4 py-2 focus:ring-2 focus:ring-primary"
+          className={`${filtroInputCls} w-full sm:w-72`}
         />
+        <select aria-label="Tipo de cliente" className={filtroInputCls} value={filtroTipo} onChange={e => setFiltroTipo(e.target.value as typeof filtroTipo)}>
+          <option value="">Personas y empresas</option>
+          <option value="PERSONA">Solo personas</option>
+          <option value="EMPRESA">Solo empresas</option>
+        </select>
+        <select aria-label="Crédito" className={filtroInputCls} value={filtroCredito} onChange={e => setFiltroCredito(e.target.value as typeof filtroCredito)}>
+          <option value="">Con y sin crédito</option>
+          <option value="CON">Con crédito</option>
+          <option value="SIN">Sin crédito</option>
+          <option value="CON_DEUDA">Con crédito usado</option>
+          <option value="CERCA_LIMITE">Cerca del límite (más de 80%)</option>
+        </select>
+        <select aria-label="Puntos" className={filtroInputCls} value={filtroPuntos} onChange={e => setFiltroPuntos(e.target.value as typeof filtroPuntos)}>
+          <option value="">Con y sin puntos</option>
+          <option value="CON">Con puntos</option>
+          <option value="SIN">Sin puntos</option>
+        </select>
+        <select aria-label="Datos faltantes" className={filtroInputCls} value={filtroContacto} onChange={e => setFiltroContacto(e.target.value as typeof filtroContacto)}>
+          <option value="">Datos completos e incompletos</option>
+          <option value="SIN_EMAIL">Sin email</option>
+          <option value="SIN_TELEFONO">Sin teléfono</option>
+          <option value="SIN_RUT">Sin RUT</option>
+        </select>
+        {hayFiltros && (
+          <button type="button" onClick={limpiarFiltros} className={limpiarFiltrosCls}>
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+      <div className="text-sm text-gray-400 -mt-3">
+        {clientesFiltrados.length} de {clientes.length} clientes
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-4">
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Total Clientes</p>
-          <p className="text-2xl font-bold text-white">{clientes.length}</p>
+          <p className="text-2xl font-bold text-white">{clientesFiltrados.length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Con Email</p>
-          <p className="text-2xl font-bold text-blue-500">{clientes.filter(c => c.email).length}</p>
+          <p className="text-2xl font-bold text-blue-500">{clientesFiltrados.filter(c => c.email).length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Con Telefono</p>
-          <p className="text-2xl font-bold text-green-500">{clientes.filter(c => c.telefono).length}</p>
+          <p className="text-2xl font-bold text-green-500">{clientesFiltrados.filter(c => c.telefono).length}</p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
           <p className="text-sm text-gray-400">Con Credito</p>
           <p className="text-2xl font-bold text-blue-500">
-            {clientes.filter(c => c.limite_credito && c.limite_credito > 0).length}
+            {clientesFiltrados.filter(c => c.limite_credito && c.limite_credito > 0).length}
           </p>
         </div>
         <div className="bg-slate-800 rounded-lg p-4">
@@ -309,7 +389,7 @@ export default function ClientesPage() {
         <div className="bg-slate-800 rounded-lg p-4 md:col-span-2">
           <p className="text-sm text-gray-400">Cerca del Limite</p>
           <p className="text-2xl font-bold text-red-500">
-            {clientes.filter(c => calcularPorcentajeUso(c.limite_credito, c.credito_usado) > 80).length}
+            {clientesFiltrados.filter(c => calcularPorcentajeUso(c.limite_credito, c.credito_usado) > 80).length}
           </p>
         </div>
       </div>
@@ -317,7 +397,7 @@ export default function ClientesPage() {
       <DataList
         items={clientesFiltrados}
         getKey={(c) => c.id}
-        empty={searchTerm ? 'No se encontraron clientes' : 'No hay clientes registrados'}
+        empty={hayFiltros ? 'No hay clientes que coincidan con los filtros' : 'No hay clientes registrados'}
         columns={[
           { header: 'ID', className: 'w-[6%]', cell: (c) => <span className="text-gray-400">#{c.id}</span> },
           {

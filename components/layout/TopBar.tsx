@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/AuthProvider';
 import { useTenant } from '@/lib/TenantContext';
 import NotificationBell from '@/components/notifications/NotificationBell';
+import { useEffect, useState } from 'react';
+import { alternarTema, temaActual, type Tema } from '@/lib/tema';
 
 interface TopBarProps {
     onMenuClick: () => void;
@@ -16,6 +18,10 @@ export default function TopBar({ onMenuClick, sidebarCollapsed }: TopBarProps) {
     const { config } = useTenant();
     const pathname = usePathname();
     const enCapacitacion = pathname?.startsWith('/admin/capacitacion') ?? false;
+    // Se lee después de montar para no diferir del HTML del servidor (siempre oscuro).
+    const [tema, setTema] = useState<Tema>('oscuro');
+    useEffect(() => setTema(temaActual()), []);
+    const etiquetaTema = tema === 'claro' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
 
     return (
         <header className="bg-slate-800 border-b border-slate-700 h-16 flex items-center justify-between px-4 shrink-0">
@@ -32,6 +38,15 @@ export default function TopBar({ onMenuClick, sidebarCollapsed }: TopBarProps) {
 
             {/* Right: User Info & Logout */}
             <div className="flex items-center space-x-4 ml-auto">
+                <button
+                    type="button"
+                    onClick={() => setTema(alternarTema())}
+                    className="p-2 rounded-lg transition-colors text-slate-300 hover:bg-slate-700 hover:text-white"
+                    title={etiquetaTema}
+                    aria-label={etiquetaTema}
+                >
+                    <span className="text-xl leading-none">{tema === 'claro' ? '🌙' : '☀️'}</span>
+                </button>
                 {/* Centro de Capacitación: siempre visible para todo usuario autenticado (la API filtra por módulo) */}
                 <Link
                     href="/admin/capacitacion"

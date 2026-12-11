@@ -174,3 +174,23 @@ export async function uploadImagen(productoId: number, file: File): Promise<Prod
   return result;
 }
 
+
+// Exportar a Excel los productos que se ven en pantalla (ids ya filtrados en el backoffice)
+export async function descargarProductosExcel(ids: number[]): Promise<void> {
+  const res = await fetch(`${API_URL}/api/productos/excel`, {
+    method: 'POST',
+    headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) throw new Error('Error al exportar productos a Excel');
+  const disp = res.headers.get('Content-Disposition') || '';
+  const nombre = /filename="?([^"]+)"?/.exec(disp)?.[1] || 'productos.xlsx';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
