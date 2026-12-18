@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { mensajeError } from '@/lib/api/errores';
+import { mensajeErrorApi } from '@/lib/modulos';
 import { AuthService } from '@/lib/auth';
 
 interface Role {
@@ -136,7 +137,7 @@ export default function RolesPermisosList() {
                 body: JSON.stringify(roleMenus)
             });
             if (res.ok) alert('Permisos guardados correctamente');
-            else alert('Error al guardar permisos');
+            else alert(`Error al guardar permisos: ${mensajeErrorApi(await res.json().catch(() => null), 'error desconocido')}`);
         } catch (e) { alert('Error de red'); }
     };
 
