@@ -41,6 +41,26 @@ interface EstadoCaja {
   total_ingresos: number;
   total_egresos: number;
   efectivo_esperado: number;
+  ventas_por_medio?: { medio_pago: string; total: number }[];
+}
+
+/** Ventas del turno por medio de pago: solo las de efectivo deben estar en la gaveta. */
+function VentasPorMedio({ filas }: { filas?: { medio_pago: string; total: number }[] }) {
+  if (!filas || filas.length === 0) return null;
+  return (
+    <div className="mt-4 border-t border-slate-700 pt-3 text-sm space-y-1">
+      <div className="text-gray-400 mb-1">Ventas por medio de pago</div>
+      {filas.map(f => (
+        <div key={f.medio_pago} className="flex justify-between">
+          <span className="text-gray-300">{f.medio_pago}</span>
+          <span className="text-white">
+            {new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(Number(f.total))}
+          </span>
+        </div>
+      ))}
+      <div className="text-xs text-gray-500 pt-1">El efectivo esperado solo considera lo pagado en efectivo.</div>
+    </div>
+  );
 }
 
 interface OperacionCaja {
@@ -481,6 +501,7 @@ export default function CajaPage() {
                 </div>
                 <div className="text-sm text-gray-400">Efectivo Esperado</div>
               </div>
+              <div className="col-span-2"><VentasPorMedio filas={estadoCaja.ventas_por_medio} /></div>
             </div>
           ) : (
             <div className="text-center py-8 text-gray-400">
@@ -710,6 +731,7 @@ export default function CajaPage() {
                       </span>
                     </div>
                   </div>
+                  <VentasPorMedio filas={estadoCaja?.ventas_por_medio} />
                 </div>
 
                 <div>
