@@ -18,6 +18,9 @@ interface Fila {
     producto_id: number;
     nombre: string;
     detalle: string;
+    unidadCompra: string;
+    factor: number;
+    unidadStock: string;
     recibida: string;
     rechaza: boolean;
     rechazada: string;
@@ -31,11 +34,14 @@ const inputCls = 'w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py
 const numCls = 'w-28 bg-slate-700 border border-slate-600 rounded-lg px-3 py-3 text-white text-right text-lg';
 
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return isNaN(n) ? NaN : n; };
-const detalleProducto = (p: ProductoRecepcion) => [p.unidad_compra || 'Unidad', p.sku && `SKU ${p.sku}`].filter(Boolean).join(' · ');
+const detalleProducto = (p: ProductoRecepcion) =>
+    [`Se recibe por ${p.unidad_compra || p.unidad_stock || 'unidad'}`, p.sku && `SKU ${p.sku}`].filter(Boolean).join(' · ');
 
 function filaVacia(p: ProductoRecepcion, fueraDeOC = false): Fila {
     return {
-        producto_id: p.producto_id, nombre: p.nombre, detalle: detalleProducto(p), recibida: '', rechaza: false,
+        producto_id: p.producto_id, nombre: p.nombre, detalle: detalleProducto(p),
+        unidadCompra: p.unidad_compra || p.unidad_stock || 'unidad', factor: Number(p.factor_conversion) || 1, unidadStock: p.unidad_stock || 'u.',
+        recibida: '', rechaza: false,
         rechazada: '', motivoRechazo: '', fueraDeOC, motivoFuera: '',
     };
 }
@@ -111,7 +117,10 @@ export default function RecibirOrdenPage() {
         if (idsEnLista.has(pid)) { alert('Ese producto ya está en la lista'); return; }
         const p = catalogo.find(x => x.id === pid);
         if (!p) return;
-        setFilas(prev => [...prev, filaVacia({ producto_id: p.id, nombre: p.nombre, sku: p.sku, unidad_compra: p.unidad_compra_descripcion }, true)]);
+        setFilas(prev => [...prev, filaVacia({
+            producto_id: p.id, nombre: p.nombre, sku: p.sku, unidad_compra: p.unidad_compra_descripcion,
+            factor_conversion: Number(p.factor_conversion_compra) || 1, unidad_stock: p.unidad_medida_simbolo,
+        }, true)]);
         setAgregando(false);
     }
 
@@ -216,6 +225,18 @@ export default function RecibirOrdenPage() {
                 <div className="min-w-0">
                     <div className="text-white font-semibold text-base break-words">{f.nombre}</div>
                     <div className="text-xs text-gray-400">{f.detalle}</div>
+                    {(() => {
+                        // Lo que entra al stock: lo que llegó menos lo rechazado, por el factor de la unidad de compra
+                        const llego = num(f.recibida) || 0;
+                        const rechazo = f.rechaza ? (num(f.rechazada) || 0) : 0;
+                        const alStock = Math.max(llego - rechazo, 0) * f.factor;
+                        return (
+                            <div className="text-xs text-emerald-400">
+                                = {fmt(alStock)} {f.unidadStock} al stock
+                                {f.factor !== 1 && ` (1 ${f.unidadCompra} = ${fmt(f.factor)} ${f.unidadStock})`}
+                            </div>
+                        );
+                    })()}
                     {f.fueraDeOC && <div className="text-xs text-amber-300 mt-1">No está en la orden</div>}
                     {pedidoAdmin.has(f.producto_id) && (() => {
                         const p = pedidoAdmin.get(f.producto_id)!;

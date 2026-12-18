@@ -115,6 +115,8 @@ export interface ProductoRecepcion {
     nombre: string;
     sku: string | null;
     unidad_compra: string | null;
+    factor_conversion: number;
+    unidad_stock: string | null;
 }
 
 export interface LineaConteoVista {

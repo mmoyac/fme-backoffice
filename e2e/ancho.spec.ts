@@ -49,6 +49,8 @@ const PANTALLAS: [string, string, string?][] = [
   ['Cotizaciones · Nueva', '/admin/cotizaciones/nueva'],
   ['Pre-venta de cajas', '/admin/pedidos/cajas'],
   ['Pre-venta de cajas · Nueva', '/admin/pedidos/cajas/nueva'],
+  ['Pre-ventas a clientes', '/admin/preventas'],
+  ['Plan de producción', '/admin/produccion/plan'],
   ['Usuarios', '/admin/usuarios'],
   ['Notas de crédito', '/admin/notas-credito'],
   ['Tenants', '/admin/tenants'],

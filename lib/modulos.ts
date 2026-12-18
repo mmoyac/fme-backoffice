@@ -9,6 +9,7 @@ export const NOMBRES_MODULO: Record<string, string> = {
     ventas: 'Ventas',
     cotizaciones: 'Cotizaciones',
     preventa: 'Pre-venta de cajas',
+    preventa_clientes: 'Pre-venta a clientes',
     tienda_online: 'Tienda online',
     inventario: 'Inventario',
     compras: 'Compras',
@@ -23,6 +24,8 @@ export const NOMBRES_MODULO: Record<string, string> = {
 /** Ruta del backoffice → módulo (gana el prefijo más largo). Rutas ausentes = núcleo. */
 const MODULO_POR_RUTA: [string, string][] = [
     ['/admin/pedidos/cajas', 'preventa'],
+    ['/admin/preventas', 'preventa_clientes'],
+    ['/admin/produccion/plan', 'preventa_clientes'],
     ['/admin/pedidos', 'ventas'],
     ['/admin/solicitudes', 'ventas'],
     ['/admin/caja', 'ventas'],

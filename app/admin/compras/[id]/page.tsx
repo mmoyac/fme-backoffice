@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/AuthProvider';
 import { esAdmin } from '@/lib/alcanceLocal';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
 
+import { fechaCompraISO } from '@/lib/fechaCompra';
 export default function EditarCompraPage({ params }: { params: { id: string } }) {
     const router = useRouter();
     const { user } = useAuth();
@@ -85,8 +86,7 @@ export default function EditarCompraPage({ params }: { params: { id: string } })
             setProveedorId(data.proveedor_id);
             setLocalId(data.local_id);
             // Handle date format safely
-            const fecha = new Date(data.fecha_compra);
-            setFechaCompra(fecha.toISOString().split('T')[0]);
+            setFechaCompra(fechaCompraISO(data.fecha_compra));
 
             setTipoDocumentoId(data.tipo_documento_id);
             setNumeroDocumento(data.numero_documento || '');

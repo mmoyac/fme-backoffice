@@ -86,6 +86,8 @@ export default function ProductosPage() {
   }
 
   const stockDe = (p: Producto) => stock.get(p.id) ?? 0;
+  const preventaDe = (p: Producto) => p.cantidad_preventa ?? 0;
+  const fmtCant = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 2 });
   const enUnidadCompra = (p: Producto) =>
     p.unidad_compra_descripcion && p.factor_conversion_compra && p.factor_conversion_compra > 1
       ? `${(stockDe(p) / p.factor_conversion_compra).toLocaleString('es-CL', { maximumFractionDigits: 2 })} ${p.unidad_compra_descripcion}`
@@ -109,7 +111,7 @@ export default function ProductosPage() {
     { header: 'SKU', className: 'w-[9%]', cell: (p) => <span className="font-mono text-gray-300">{p.sku}</span> },
     {
       header: 'Nombre',
-      className: 'w-[24%]',
+      className: 'w-[21%]',
       cell: (p) => (
         <span className="text-white font-medium" title={p.nombre}>
           {p.nombre}
@@ -131,8 +133,21 @@ export default function ProductosPage() {
         </>
       ),
     },
-    { header: 'Unid.', className: 'w-[8%] text-center', cell: (p) => <span className="text-gray-400">{p.unidad_medida_simbolo || '-'}</span> },
-    { header: 'Acciones', className: 'w-[23%]', sinTruncar: true, cell: acciones },
+    {
+      header: 'Pre-venta',
+      className: 'w-[9%] text-center',
+      sinTruncar: true,
+      cell: (p) =>
+        preventaDe(p) > 0 ? (
+          <span className="font-semibold text-purple-300" title="Cantidad comprometida en pre-ventas aún no entregadas">
+            {fmtCant(preventaDe(p))}
+          </span>
+        ) : (
+          <span className="text-gray-500">-</span>
+        ),
+    },
+    { header: 'Unid.', className: 'w-[7%] text-center', cell: (p) => <span className="text-gray-400">{p.unidad_medida_simbolo || '-'}</span> },
+    { header: 'Acciones', className: 'w-[18%]', sinTruncar: true, cell: acciones },
   ];
 
   return (
@@ -206,6 +221,11 @@ export default function ProductosPage() {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
               <span className="text-yellow-400">Mínimo: {p.stock_minimo ?? 0}</span>
               <span className="text-red-400">Crítico: {p.stock_critico ?? 0}</span>
+              {preventaDe(p) > 0 && (
+                <span className="text-purple-300">
+                  Pre-venta: {fmtCant(preventaDe(p))} {p.unidad_medida_simbolo || ''}
+                </span>
+              )}
               {p.tiene_receta && <span className="text-blue-400">📋 Con receta</span>}
             </div>
             <div className="pt-2 border-t border-slate-700 text-sm">{acciones(p)}</div>

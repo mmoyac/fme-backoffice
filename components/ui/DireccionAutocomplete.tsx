@@ -4,6 +4,15 @@ interface DireccionSugerencia {
   place_name: string;
   center: [number, number];
   text: string;
+  context?: { id: string; text: string }[];
+}
+
+/** Datos de la sugerencia elegida: la comuna sale del contexto `place` de Mapbox. */
+export interface DireccionSeleccionada {
+  direccion: string;
+  comuna?: string;
+  lng: number;
+  lat: number;
 }
 
 interface DireccionAutocompleteProps {
@@ -12,6 +21,8 @@ interface DireccionAutocompleteProps {
   placeholder?: string;
   className?: string;
   required?: boolean;
+  /** Opcional: se llama al elegir una sugerencia (además de onChange). */
+  onSeleccion?: (d: DireccionSeleccionada) => void;
 }
 
 export function DireccionAutocomplete({
@@ -19,7 +30,8 @@ export function DireccionAutocomplete({
   onChange,
   placeholder = 'Ingrese dirección...',
   className = '',
-  required = false
+  required = false,
+  onSeleccion,
 }: DireccionAutocompleteProps) {
   const [sugerencias, setSugerencias] = useState<DireccionSugerencia[]>([]);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
@@ -93,6 +105,12 @@ export function DireccionAutocomplete({
   // Seleccionar sugerencia
   const seleccionarSugerencia = (sugerencia: DireccionSugerencia) => {
     onChange(sugerencia.place_name);
+    onSeleccion?.({
+      direccion: sugerencia.place_name,
+      comuna: sugerencia.context?.find(c => c.id.startsWith('place.'))?.text,
+      lng: sugerencia.center[0],
+      lat: sugerencia.center[1],
+    });
     setMostrarSugerencias(false);
     setSugerencias([]);
     setError('');

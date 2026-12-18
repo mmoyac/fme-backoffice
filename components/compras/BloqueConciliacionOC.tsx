@@ -41,7 +41,8 @@ export default function BloqueConciliacionOC({ compra, onActualizada }: { compra
     const [editando, setEditando] = useState(false);
     const [ocupado, setOcupado] = useState(false);
 
-    const esperado = Math.round((compra.monto_total || 0) * 1.19);
+    // Lo calcula el backend: aceptado a precio OC con IVA, menos lo devuelto al proveedor
+    const esperado = compra.total_esperado_oc ?? Math.round((compra.monto_total || 0) * 1.19);
 
     useEffect(() => {
         getTiposDocumento().then(t => {
@@ -109,8 +110,11 @@ export default function BloqueConciliacionOC({ compra, onActualizada }: { compra
                     <span className="text-white font-mono">{clp(esperado)}</span>
                 </div>
                 <div>
-                    <span className="block text-gray-400">Facturado</span>
+                    <span className="block text-gray-400">Facturado{compra.total_nc ? ' − notas de crédito' : ''}</span>
                     <span className="text-white font-mono">{compra.factura_registrada_at ? clp(compra.total_documento) : '—'}</span>
+                    {compra.factura_registrada_at && compra.total_nc ? (
+                        <span className="text-emerald-300 font-mono"> − {clp(compra.total_nc)}</span>
+                    ) : null}
                     {compra.diferencia_oc ? (
                         <span className={`ml-2 font-semibold ${compra.diferencia_oc > 0 ? 'text-red-400' : 'text-amber-300'}`}>
                             ({compra.diferencia_oc > 0 ? '+' : ''}{clp(compra.diferencia_oc)})

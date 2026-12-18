@@ -155,6 +155,8 @@ export interface DetalleCompra {
 export interface DetalleCompraRead extends DetalleCompra {
     id: number;
     producto_nombre?: string;
+    /** Devuelto al proveedor, en unidad de compra (add-devolucion-nota-credito-proveedor) */
+    cantidad_devuelta?: number;
 }
 
 export interface CompraCreate {
@@ -224,9 +226,17 @@ export interface CompraPorPagar {
     dias_para_vencer?: number | null;
     estado: string;
     estado_pago: EstadoPagoCompra;
+    /** Total de la factura */
     total_documento: number;
     monto_pagado: number;
     saldo: number;
+    // Notas de crédito de proveedor (add-devolucion-nota-credito-proveedor)
+    total_nc?: number;
+    /** Factura − NC registradas */
+    deuda?: number;
+    saldo_a_favor?: number;
+    nc_pendientes?: number;
+    monto_nc_pendiente?: number;
 }
 
 export interface ComprasPorPagarResponse {
@@ -260,9 +270,43 @@ export interface Compra {
     orden_compra_codigo?: string | null;
     estado_conciliacion?: 'PENDIENTE_FACTURA' | 'CON_DIFERENCIA' | 'CONCILIADA' | null;
     diferencia_oc?: number | null;
+    /** Aceptado a precio de la OC con IVA, menos lo devuelto */
+    total_esperado_oc?: number | null;
     factura_registrada_at?: string | null;
     conciliacion_nota?: string | null;
     conciliada_at?: string | null;
+    // Compra con boleta pagada con caja chica (add-compras-boleta-caja-chica)
+    caja_chica_id?: number | null;
+    caja_chica_nombre?: string | null;
+    precios_con_iva?: boolean;
+    // Notas de crédito y devoluciones a proveedor (add-devolucion-nota-credito-proveedor)
+    total_factura?: number;
+    total_nc?: number;
+    saldo_a_favor?: number;
+    nc_pendientes?: number;
+    monto_nc_pendiente?: number;
+    notas_credito_proveedor?: NotaCreditoProveedor[];
+    devoluciones_proveedor?: DevolucionProveedor[];
+}
+
+// Compra con boleta pagada con la caja chica del local: precios CON IVA (ese es el costo).
+// Queda recibida al instante, suma al stock y descuenta la caja chica.
+export interface CompraBoletaCreate {
+    proveedor_id: number;
+    local_id: number;
+    fecha_compra?: string;
+    numero_documento?: string;
+    notas?: string;
+    detalles: { producto_id: number; cantidad: number; precio_unitario: number }[];
+}
+
+export async function registrarCompraBoleta(compra: CompraBoletaCreate): Promise<Compra> {
+    const response = await fetch(`${API_URL}/api/compras/boleta`, {
+        method: 'POST',
+        headers: { ...AuthService.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(compra),
+    });
+    return jsonOError(response, 'Error al registrar la compra con boleta');
 }
 
 export async function getCompras(): Promise<Compra[]> {
@@ -330,11 +374,13 @@ export async function getComprasPorPagar(params: {
     proveedor_id?: number;
     estado?: EstadoPagoCompra;
     incluir_pagadas?: boolean;
+    con_nc_pendiente?: boolean;
 } = {}): Promise<ComprasPorPagarResponse> {
     const qs = new URLSearchParams();
     if (params.proveedor_id) qs.set('proveedor_id', String(params.proveedor_id));
     if (params.estado) qs.set('estado', params.estado);
     if (params.incluir_pagadas) qs.set('incluir_pagadas', 'true');
+    if (params.con_nc_pendiente) qs.set('con_nc_pendiente', 'true');
     const response = await fetch(`${API_URL}/api/compras/por-pagar${qs.toString() ? `?${qs}` : ''}`, {
         headers: AuthService.getAuthHeaders(),
     });
@@ -436,4 +482,114 @@ export async function recibirCompra(id: number): Promise<Compra> {
         throw new Error(mensajeError(error.detail, 'Error al recibir compra'));
     }
     return response.json();
+}
+
+// ============================================================================
+// Notas de crédito y devoluciones a proveedor (add-devolucion-nota-credito-proveedor)
+// ============================================================================
+
+export type EstadoNCProveedor = 'PENDIENTE' | 'REGISTRADA' | 'DESCARTADA';
+export type OrigenNCProveedor = 'RECHAZO_RECEPCION' | 'DEVOLUCION' | 'OTRO';
+
+export const ORIGEN_NC_LABEL: Record<OrigenNCProveedor, string> = {
+    RECHAZO_RECEPCION: 'Rechazo en recepción',
+    DEVOLUCION: 'Devolución',
+    OTRO: 'Otro',
+};
+
+export interface NotaCreditoProveedor {
+    id: number;
+    compra_id: number;
+    proveedor_id: number;
+    proveedor_nombre?: string | null;
+    compra_numero_documento?: string | null;
+    devolucion_id?: number | null;
+    recepcion_oc_id?: number | null;
+    origen: OrigenNCProveedor;
+    estado: EstadoNCProveedor;
+    monto_esperado?: number | null;
+    /** Monto real con IVA (null mientras está pendiente) */
+    monto_total?: number | null;
+    numero_documento?: string | null;
+    fecha_emision?: string | null;
+    motivo?: string | null;
+    motivo_descarte?: string | null;
+    created_at?: string | null;
+    registrada_at?: string | null;
+    descartada_at?: string | null;
+}
+
+export interface DetalleDevolucionProveedor {
+    id: number;
+    producto_id: number;
+    producto_nombre?: string | null;
+    /** En unidad de compra */
+    cantidad: number;
+    precio_unitario: number;
+    /** cantidad × factor de conversión */
+    cantidad_inventario: number;
+}
+
+export interface DevolucionProveedor {
+    id: number;
+    compra_id: number;
+    local_id: number;
+    estado: 'REGISTRADA' | 'ANULADA';
+    motivo: string;
+    motivo_anulacion?: string | null;
+    created_at?: string | null;
+    creado_por_nombre?: string | null;
+    anulada_at?: string | null;
+    detalles: DetalleDevolucionProveedor[];
+}
+
+export interface DatosNotaCredito {
+    numero_documento: string;
+    fecha_emision?: string;
+    monto_total: number;
+}
+
+function postJson(url: string, body: unknown) {
+    return fetch(`${API_URL}${url}`, {
+        method: 'POST',
+        headers: AuthService.getAuthHeaders(),
+        body: JSON.stringify(body),
+    });
+}
+
+/** NC manual sobre la factura de la compra: queda registrada. */
+export async function crearNotaCreditoProveedor(compraId: number, datos: DatosNotaCredito & { motivo?: string }): Promise<Compra> {
+    return jsonOError(await postJson(`/api/compras/${compraId}/notas-credito`, datos), 'Error al registrar la nota de crédito');
+}
+
+/** Completa una NC pendiente con los datos del documento del proveedor. */
+export async function registrarNotaCreditoPendiente(ncId: number, datos: DatosNotaCredito): Promise<Compra> {
+    return jsonOError(await postJson(`/api/compras/notas-credito/${ncId}/registrar`, datos), 'Error al registrar la nota de crédito');
+}
+
+/** Descarta una NC pendiente o anula una registrada. */
+export async function descartarNotaCredito(ncId: number, motivo: string): Promise<Compra> {
+    return jsonOError(await postJson(`/api/compras/notas-credito/${ncId}/descartar`, { motivo }), 'Error al descartar la nota de crédito');
+}
+
+export async function getNotasCreditoProveedor(params: {
+    estado?: EstadoNCProveedor; proveedor_id?: number; desde?: string; hasta?: string;
+} = {}): Promise<NotaCreditoProveedor[]> {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => { if (v) qs.set(k, String(v)); });
+    const response = await fetch(`${API_URL}/api/compras/notas-credito${qs.toString() ? `?${qs}` : ''}`, {
+        headers: AuthService.getAuthHeaders(),
+    });
+    return jsonOError(response, 'Error al cargar las notas de crédito');
+}
+
+/** Devuelve al proveedor mercadería de una compra recibida (cantidades en unidad de compra). */
+export async function crearDevolucionProveedor(
+    compraId: number, datos: { motivo: string; lineas: { producto_id: number; cantidad: number }[] },
+): Promise<Compra> {
+    return jsonOError(await postJson(`/api/compras/${compraId}/devoluciones`, datos), 'Error al registrar la devolución');
+}
+
+export async function anularDevolucionProveedor(devolucionId: number, motivo: string): Promise<Compra> {
+    return jsonOError(await postJson(`/api/compras/devoluciones/${devolucionId}/anular`, { motivo }), 'Error al anular la devolución');
 }

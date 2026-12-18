@@ -39,6 +39,11 @@ export interface PedidoResumen {
   local_destino_nombre?: string;
   /** Comuna de entrega del pedido (tienda web); null en pedidos del backoffice y solicitudes */
   comuna?: string | null;
+  /** Pre-venta a cliente (add-preventa-clientes-masas): entrega comprometida y lo que cobra el chofer */
+  es_preventa?: boolean;
+  fecha_compromiso?: string | null;
+  por_cobrar?: number;
+  a_credito?: boolean;
 }
 
 export interface PagadoSinConfirmar {

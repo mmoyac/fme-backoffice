@@ -13,6 +13,9 @@ type Vista = 'pendientes' | 'pagados';
 
 const pesos = (n: number) => `$${Math.round(n || 0).toLocaleString('es-CL')}`;
 const fecha = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('es-CL') : '—');
+const entrega = (iso: string) => new Date(iso).toLocaleString('es-CL', {
+  timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+});
 const clave = (p: PedidoResumen) => `${p.tipo === 'solicitud' ? 's' : 'p'}-${p.id}`;
 
 function Contador({ titulo, valor, icono, activo, tono, onClick, href }: {
@@ -107,11 +110,17 @@ export default function BandejaDespacho() {
 
   const enlace = (p: PedidoResumen) => p.tipo === 'solicitud'
     ? <span className="text-white">{p.numero_pedido}</span>
-    : <Link href={`/admin/pedidos/${p.id}`} className="text-teal-400 hover:underline">{p.numero_pedido}</Link>;
+    : <>
+      <Link href={`/admin/pedidos/${p.id}`} className="text-teal-400 hover:underline">{p.numero_pedido}</Link>
+      {p.es_preventa && <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-violet-900 text-violet-200">Pre-venta</span>}
+    </>;
   const destinatario = (p: PedidoResumen) => p.tipo === 'solicitud'
     ? `${p.local_origen_nombre ?? ''} → ${p.local_destino_nombre ?? ''}`
     : (p.cliente_nombre || '—');
   const badgePagado = (p: PedidoResumen) => p.tipo === 'solicitud' ? <span className="text-slate-500 text-xs">Solicitud</span>
+    : p.es_preventa && p.a_credito ? <span className="px-2 py-0.5 rounded text-xs bg-sky-900 text-sky-300">Crédito</span>
+    : p.es_preventa && (p.por_cobrar ?? 0) > 0 ? <span className="px-2 py-0.5 rounded text-xs bg-amber-900 text-amber-300">Cobrar {pesos(p.por_cobrar ?? 0)}</span>
+    : p.es_preventa ? <span className="px-2 py-0.5 rounded text-xs bg-green-900 text-green-300">Pagado</span>
     : p.es_pagado
       ? <span className="px-2 py-0.5 rounded text-xs bg-green-900 text-green-300">Pagado</span>
       : <span className="px-2 py-0.5 rounded text-xs bg-amber-900 text-amber-300">Por cobrar</span>;
@@ -127,7 +136,9 @@ export default function BandejaDespacho() {
     { header: 'Cliente / Local', className: 'w-[13%]', cell: p => <span className="text-white">{destinatario(p)}</span> },
     { header: 'Dirección', className: 'w-[17%]', cell: p => <span className="text-slate-300" title={p.direccion || undefined}>{p.direccion || '—'}</span> },
     { header: 'Comuna', className: 'w-[10%]', cell: p => <span className="text-slate-300">{p.comuna || '—'}</span> },
-    { header: 'Fecha', className: 'w-[10%]', sinTruncar: true, cell: p => <span className="text-slate-400 whitespace-nowrap">{fecha(p.fecha_pedido)}</span> },
+    { header: 'Fecha', className: 'w-[10%]', sinTruncar: true, cell: p => p.es_preventa && p.fecha_compromiso
+      ? <span className="text-violet-200 whitespace-nowrap" title="Entrega comprometida">Entrega {entrega(p.fecha_compromiso)}</span>
+      : <span className="text-slate-400 whitespace-nowrap">{fecha(p.fecha_pedido)}</span> },
     { header: 'Total', className: 'w-[9%] text-right', sinTruncar: true, cell: p => <span className="text-white">{pesos(p.monto_total)}</span> },
     { header: 'Pago', className: 'w-[12%]', sinTruncar: true, cell: p => <span className="whitespace-nowrap">{badgePagado(p)}</span> },
   ];

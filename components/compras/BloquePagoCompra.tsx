@@ -62,9 +62,25 @@ export default function BloquePagoCompra({ compra, descripcion, onActualizada }:
 
       {!editando ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mb-4">
-          <div><span className="block text-gray-400">Total factura</span><span className="text-white font-mono">{pesos(compra.total_documento ?? compra.monto_total)}</span></div>
+          <div>
+            <span className="block text-gray-400">Total factura</span>
+            <span className="text-white font-mono">{pesos(compra.total_documento ?? compra.monto_total)}</span>
+            {!!compra.total_nc && (
+              <span className="block text-xs text-emerald-300" title="Notas de crédito registradas: descuentan la deuda">
+                − NC {pesos(compra.total_nc)}
+              </span>
+            )}
+          </div>
           <div><span className="block text-gray-400">Pagado</span><span className="text-white font-mono">{pesos(compra.monto_pagado)}</span></div>
-          <div><span className="block text-gray-400">Saldo</span><span className={`font-mono font-bold ${compra.saldo > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>{pesos(compra.saldo)}</span></div>
+          <div>
+            <span className="block text-gray-400">Saldo</span>
+            <span className={`font-mono font-bold ${compra.saldo > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>{pesos(compra.saldo)}</span>
+            {!!compra.saldo_a_favor && (
+              <span className="block text-xs text-sky-300" title="Se pagó más que la deuda tras registrar una nota de crédito">
+                A favor {pesos(compra.saldo_a_favor)}
+              </span>
+            )}
+          </div>
           <div>
             <span className="block text-gray-400">Vence</span>
             <span className={compra.estado_pago === 'VENCIDA' ? 'text-red-300 font-semibold' : 'text-white'}>{fechaCL(compra.fecha_vencimiento)}</span>

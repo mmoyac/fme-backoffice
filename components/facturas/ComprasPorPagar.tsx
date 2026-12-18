@@ -17,8 +17,9 @@ import {
 import { EstadoPagoBadge } from '@/components/compras/BloquePagoCompra';
 import RegistrarPagoModal from '@/components/compras/RegistrarPagoModal';
 
+import { fechaCompraCL, fechaCompraISO } from '@/lib/fechaCompra';
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
-const fechaCL = (iso?: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CL') : '-');
+const fechaCL = fechaCompraCL;
 
 const FILTROS_ESTADO: { value: '' | EstadoPagoCompra; label: string }[] = [
   { value: '', label: 'Con saldo pendiente' },
@@ -59,6 +60,7 @@ export default function ComprasPorPagar() {
   const [proveedorId, setProveedorId] = useState<number>(0);
   const [estado, setEstado] = useState<'' | EstadoPagoCompra>('');
   const [incluirPagadas, setIncluirPagadas] = useState(false);
+  const [conNCPendiente, setConNCPendiente] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pagando, setPagando] = useState<CompraPorPagar | null>(null);
@@ -73,9 +75,9 @@ export default function ComprasPorPagar() {
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
 
-  const hayFiltros = !!(busqueda || proveedorId || estado || incluirPagadas || localId || tipoDoc || plazo || fechaDesde || fechaHasta);
+  const hayFiltros = !!(busqueda || proveedorId || estado || incluirPagadas || conNCPendiente || localId || tipoDoc || plazo || fechaDesde || fechaHasta);
   const limpiarFiltros = () => {
-    setBusqueda(''); setProveedorId(0); setEstado(''); setIncluirPagadas(false);
+    setBusqueda(''); setProveedorId(0); setEstado(''); setIncluirPagadas(false); setConNCPendiente(false);
     setLocalId(''); setTipoDoc(''); setPlazo(''); setFechaDesde(''); setFechaHasta('');
   };
 
@@ -87,13 +89,14 @@ export default function ComprasPorPagar() {
         proveedor_id: proveedorId || undefined,
         estado: estado || undefined,
         incluir_pagadas: incluirPagadas,
+        con_nc_pendiente: conNCPendiente,
       }));
     } catch (err: any) {
       setError(err.message || 'Error al cargar');
     } finally {
       setCargando(false);
     }
-  }, [proveedorId, estado, incluirPagadas]);
+  }, [proveedorId, estado, incluirPagadas, conNCPendiente]);
 
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => {
@@ -107,7 +110,7 @@ export default function ComprasPorPagar() {
   const filtradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return todas.filter(c => {
-      const fecha = (c.fecha_compra || '').slice(0, 10);
+      const fecha = fechaCompraISO(c.fecha_compra);
       if (localId && String(c.local_id) !== localId) return false;
       if (tipoDoc && (c.tipo_documento_codigo === 'ND' ? 'ND' : 'FAC') !== tipoDoc) return false;
       if (!cumplePlazo(c, plazo)) return false;
@@ -151,7 +154,13 @@ export default function ComprasPorPagar() {
         {fechaCL(c.fecha_vencimiento)} <span className="text-xs">{venceTexto(c)}</span>
       </span>
     ) },
-    { header: 'Total', className: 'w-[10%] text-right', cell: c => <span className="font-mono text-gray-300">{pesos(c.total_documento)}</span> },
+    { header: 'Total', className: 'w-[10%] text-right', sinTruncar: true, cell: c => (
+      <span className="font-mono text-gray-300">
+        {pesos(c.total_documento)}
+        {!!c.total_nc && <span className="block text-xs text-emerald-300" title="Notas de crédito registradas">− NC {pesos(c.total_nc)}</span>}
+        {!!c.nc_pendientes && <span className="block text-xs text-amber-300" title="Nota de crédito pendiente de recibir (monto esperado)">NC pend. {pesos(c.monto_nc_pendiente ?? 0)}</span>}
+      </span>
+    ) },
     { header: 'Pagado', className: 'w-[9%] text-right', cell: c => <span className="font-mono text-gray-400">{pesos(c.monto_pagado)}</span> },
     { header: 'Saldo', className: 'w-[10%] text-right', cell: c => <span className="font-mono font-semibold text-amber-300">{pesos(c.saldo)}</span> },
     { header: 'Estado', className: 'w-[9%]', sinTruncar: true, cell: c => <EstadoPagoBadge estado={c.estado_pago} /> },
@@ -171,6 +180,13 @@ export default function ComprasPorPagar() {
         <span className="text-gray-400">Vence {fechaCL(c.fecha_vencimiento)} <span className="text-xs">{venceTexto(c)}</span></span>
         <span className="text-gray-400">Saldo <span className="font-mono font-semibold text-amber-300">{pesos(c.saldo)}</span> / {pesos(c.total_documento)}</span>
       </div>
+      {(!!c.total_nc || !!c.nc_pendientes || !!c.saldo_a_favor) && (
+        <div className="flex flex-wrap gap-x-3 text-xs">
+          {!!c.total_nc && <span className="text-emerald-300">NC registradas {pesos(c.total_nc)}</span>}
+          {!!c.nc_pendientes && <span className="text-amber-300">NC pendiente {pesos(c.monto_nc_pendiente ?? 0)}</span>}
+          {!!c.saldo_a_favor && <span className="text-sky-300">A favor {pesos(c.saldo_a_favor)}</span>}
+        </div>
+      )}
       {acciones(c)}
     </div>
   );
@@ -225,6 +241,10 @@ export default function ComprasPorPagar() {
             Incluir pagadas
           </label>
         )}
+        <label className="flex items-center gap-2 text-sm text-gray-300" title="Facturas que esperan una nota de crédito del proveedor (rechazos o devoluciones)">
+          <input type="checkbox" checked={conNCPendiente} onChange={e => setConNCPendiente(e.target.checked)} />
+          Con NC pendiente
+        </label>
         <select aria-label="Local" className={select} value={localId} onChange={e => setLocalId(e.target.value)}>
           <option value="">Todos los locales</option>
           {locales.filter(l => l.activo !== false).map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}

@@ -24,6 +24,7 @@ export interface Producto {
   stock_minimo: number;
   stock_critico: number;
   stock_actual: number; // Computed by backend
+  cantidad_preventa?: number; // Calculado: comprometido en pre-ventas a clientes abiertas (solo en el listado)
   // Información de categoría
   categoria_nombre: string | null;
   categoria_puntos_fidelidad: number | null;

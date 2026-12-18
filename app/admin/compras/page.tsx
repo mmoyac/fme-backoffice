@@ -11,7 +11,9 @@ import { useAuth } from '@/lib/AuthProvider';
 import { esAdmin } from '@/lib/alcanceLocal';
 import { filtroInputCls } from '@/components/ui/filtros';
 import { ConciliacionBadge } from '@/components/compras/BloqueConciliacionOC';
+import { CajaChicaBadge } from '@/components/compras/CajaChicaBadge';
 
+import { fechaCompraCL, fechaCompraISO } from '@/lib/fechaCompra';
 const inputCls = filtroInputCls;
 
 export default function ComprasPage() {
@@ -41,7 +43,7 @@ export default function ComprasPage() {
     const comprasFiltradas = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
         return compras.filter(c => {
-            const fecha = (c.fecha_compra || '').slice(0, 10);
+            const fecha = fechaCompraISO(c.fecha_compra);
             if (filtroProveedor && String(c.proveedor_id) !== filtroProveedor) return false;
             if (filtroLocal && String(c.local_id) !== filtroLocal) return false;
             if (filtroEstado && c.estado !== filtroEstado) return false;
@@ -164,13 +166,15 @@ export default function ComprasPage() {
             >
                 👁️ Ver
             </Link>
-            <Link
-                href={`/admin/compras/nuevo?copiar=${compra.id}`}
-                className="text-cyan-400 hover:text-cyan-300 font-medium text-sm transition-colors whitespace-nowrap"
-                title="Crear una nueva compra a partir de esta"
-            >
-                📋 Copiar
-            </Link>
+            {!compra.caja_chica_id && (
+                <Link
+                    href={`/admin/compras/nuevo?copiar=${compra.id}`}
+                    className="text-cyan-400 hover:text-cyan-300 font-medium text-sm transition-colors whitespace-nowrap"
+                    title="Crear una nueva compra a partir de esta"
+                >
+                    📋 Copiar
+                </Link>
+            )}
             {compra.estado === 'PENDIENTE' && (
                 <>
                     <button
@@ -214,7 +218,7 @@ export default function ComprasPage() {
 
     const columnas: Columna<Compra>[] = [
         { header: 'ID', className: 'w-[7%]', cell: (c) => <span className="text-gray-300">#{c.id}</span> },
-        { header: 'Fecha', className: 'w-[10%]', cell: (c) => <span className="text-gray-300">{new Date(c.fecha_compra).toLocaleDateString()}</span> },
+        { header: 'Fecha', className: 'w-[10%]', cell: (c) => <span className="text-gray-300">{fechaCompraCL(c.fecha_compra)}</span> },
         { header: 'Proveedor', className: 'w-[18%]', cell: (c) => <span className="text-white font-medium" title={nombreProveedor(c)}>{nombreProveedor(c)}</span> },
         { header: 'Local', className: 'w-[11%]', cell: (c) => <span className="text-gray-300">{nombreLocal(c)}</span> },
         { header: 'Documento', className: 'w-[14%]', cell: (c) => (
@@ -223,6 +227,7 @@ export default function ComprasPage() {
                 {c.orden_compra_codigo && (
                     <Link href={`/admin/compras/ordenes/${c.orden_compra_id}`} className="text-xs text-primary hover:underline">{c.orden_compra_codigo}</Link>
                 )}
+                <CajaChicaBadge compra={c} />
             </div>
         ) },
         { header: 'Monto Total', className: 'w-[11%] text-right', sinTruncar: true, cell: (c) => <span className="text-white font-mono">${c.monto_total.toLocaleString('es-CL')}</span> },
@@ -260,6 +265,13 @@ export default function ComprasPage() {
                             className="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-2 rounded-lg transition-colors text-center"
                         >
                             Proveedores
+                        </Link>
+                        <Link
+                            href="/admin/compras/boleta"
+                            className="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-2 rounded-lg transition-colors text-center"
+                            title="Compra de urgencia (supermercado) pagada con la caja chica del local"
+                        >
+                            🧾 Compra con boleta
                         </Link>
                         <Link
                             href="/admin/compras/nuevo"
@@ -326,7 +338,7 @@ export default function ComprasPage() {
                             <div className="min-w-0">
                                 <div className="text-white font-medium break-words">{nombreProveedor(c)}</div>
                                 <div className="text-xs text-gray-400">
-                                    #{c.id} · {new Date(c.fecha_compra).toLocaleDateString()} · {nombreLocal(c)}
+                                    #{c.id} · {fechaCompraCL(c.fecha_compra)} · {nombreLocal(c)}
                                 </div>
                                 <div className="text-xs text-gray-400 break-words">{documento(c)}</div>
                             </div>
@@ -335,6 +347,7 @@ export default function ComprasPage() {
                                 {estadoBadge(c.estado)}
                                 <div><ConciliacionBadge estado={c.estado_conciliacion} diferencia={c.diferencia_oc} /></div>
                                 {c.orden_compra_codigo && <div className="text-xs text-primary">{c.orden_compra_codigo}</div>}
+                                <CajaChicaBadge compra={c} />
                             </div>
                         </div>
                         <div className="pt-2 border-t border-slate-700">{acciones(c)}</div>

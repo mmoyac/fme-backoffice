@@ -18,6 +18,9 @@ export function mensajeError(detail: unknown, porDefecto: string): string {
     if (detail && typeof detail === 'object' && typeof (detail as any).message === 'string') {
         return (detail as any).message;
     }
+    if (detail && typeof detail === 'object' && typeof (detail as any).mensaje === 'string') {
+        return (detail as any).mensaje;
+    }
     return porDefecto;
 }
 

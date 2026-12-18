@@ -109,8 +109,11 @@ export default function SolicitudesTable() {
       setModalOpen(false);
       setEditing(null);
       fetchSolicitudes();
-    } catch (e) {
-      setError("Error al actualizar solicitud");
+    } catch (e: any) {
+      const msg = e?.message || "Error al actualizar solicitud";
+      setError(msg);
+      // El error de la tabla queda tapado por el modal: avisar también aquí
+      alert(msg);
     }
   };
 

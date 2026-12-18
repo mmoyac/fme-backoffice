@@ -8,7 +8,7 @@ import { getTipos } from '@/lib/api/maestras';
 import { useAuth } from '@/lib/AuthProvider';
 import { DetalleOCCreate, OrdenCompra, OrdenCompraCreate } from '@/lib/api/ordenesCompra';
 import ProductoAutocomplete from '../../cotizaciones/components/ProductoAutocomplete';
-import { clp } from './componentes';
+import { cantidad, clp } from './componentes';
 
 interface Props {
     inicial?: OrdenCompra | null;
@@ -141,8 +141,16 @@ export default function OrdenCompraForm({ inicial, guardando, onGuardar, onCance
                                     <div className="flex-1 min-w-0">
                                         <div className="text-white font-medium break-words">{nombre}</div>
                                         <div className="text-xs text-gray-400">
-                                            {p?.sku && `SKU ${p.sku} · `}{p?.unidad_compra_descripcion || 'Unidad'}
+                                            {p?.sku && `SKU ${p.sku} · `}Se compra por {p?.unidad_compra_descripcion || p?.unidad_medida_simbolo || 'unidad'}
                                         </div>
+                                        {p && (
+                                            <div className="text-xs text-emerald-400">
+                                                = {cantidad((l.cantidad || 0) * (Number(p.factor_conversion_compra) || 1))}{' '}
+                                                {p.unidad_medida_simbolo || 'u.'} al stock
+                                                {(Number(p.factor_conversion_compra) || 1) !== 1 &&
+                                                    ` (1 ${p.unidad_compra_descripcion || 'unidad'} = ${cantidad(Number(p.factor_conversion_compra))} ${p.unidad_medida_simbolo || 'u.'})`}
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-3 flex-wrap">
                                         <label className="text-xs text-gray-400 flex items-center gap-1">

@@ -224,7 +224,15 @@ export default function HojaRutaDetallePage() {
                       <span className={`font-mono font-semibold text-sm ${entregado ? 'text-slate-400 line-through' : 'text-white'}`}>
                         {pedido?.numero_pedido ?? `#${item.pedido_id}`}
                       </span>
-                      {pedido && !pedido.es_pagado && !entregado && (
+                      {pedido?.es_preventa && (
+                        <span className="text-xs bg-violet-900/50 text-violet-200 border border-violet-700 px-2 py-0.5 rounded-full">Pre-venta</span>
+                      )}
+                      {pedido?.es_preventa && !entregado && (pedido.a_credito
+                        ? <span className="text-xs bg-sky-900/50 text-sky-300 border border-sky-700 px-2 py-0.5 rounded-full">💳 A crédito: no cobrar</span>
+                        : (pedido.por_cobrar ?? 0) > 0
+                          ? <span className="text-xs bg-amber-900/50 text-amber-300 border border-amber-700 px-2 py-0.5 rounded-full">💰 Cobrar ${Math.round(pedido.por_cobrar ?? 0).toLocaleString('es-CL')}</span>
+                          : null)}
+                      {pedido && !pedido.es_preventa && !pedido.es_pagado && !entregado && (
                         <span className="text-xs bg-amber-900/50 text-amber-400 border border-amber-700 px-2 py-0.5 rounded-full">⚠️ No pagado</span>
                       )}
                       {entregado && (

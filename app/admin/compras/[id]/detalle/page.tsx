@@ -8,7 +8,10 @@ import { getProductos, Producto } from '@/lib/api/productos';
 import { getTiposDocumento, TipoDocumento } from '@/lib/api/maestras';
 import BloquePagoCompra from '@/components/compras/BloquePagoCompra';
 import BloqueConciliacionOC from '@/components/compras/BloqueConciliacionOC';
+import BloqueNotasCreditoDevoluciones from '@/components/compras/BloqueNotasCreditoDevoluciones';
+import { CajaChicaBadge } from '@/components/compras/CajaChicaBadge';
 
+import { fechaCompraCL } from '@/lib/fechaCompra';
 export default function DetalleCompraPage({ params }: { params: { id: string } }) {
     const router = useRouter();
     const id = Number(params.id);
@@ -121,7 +124,7 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                     <div>
                         <span className="block text-gray-400">Fecha Compra</span>
                         <span className="text-white">
-                            {new Date(compra.fecha_compra).toLocaleDateString('es-CL')}
+                            {fechaCompraCL(compra.fecha_compra)}
                         </span>
                     </div>
                     <div>
@@ -130,7 +133,13 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                             {(tiposDocumento[compra.tipo_documento_id] || '-')}{' '}
                             {compra.numero_documento || ''}
                         </span>
+                        <CajaChicaBadge compra={compra} />
                     </div>
+                    {compra.caja_chica_id && (
+                        <div className="sm:col-span-2 text-amber-200">
+                            Pagada con {compra.caja_chica_nombre || 'caja chica'}. Los precios son los de la boleta, con IVA (ese es el costo).
+                        </div>
+                    )}
                     {compra.notas && (
                         <div className="sm:col-span-2">
                             <span className="block text-gray-400">Notas</span>
@@ -150,6 +159,9 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                 onActualizada={setCompra}
             />
 
+            {/* Notas de crédito del proveedor y devoluciones (add-devolucion-nota-credito-proveedor) */}
+            <BloqueNotasCreditoDevoluciones compra={compra} productos={productos} onActualizada={setCompra} />
+
             {/* Detalle */}
             <div className="bg-slate-800 rounded-lg p-4 md:p-6 mb-6">
                 <h2 className="text-xl font-bold text-white mb-4">Detalle de Compra</h2>
@@ -159,7 +171,7 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                         <tr>
                             <th className="px-4 py-2 text-left text-sm font-semibold text-gray-300">Producto</th>
                             <th className="px-4 py-2 text-right text-sm font-semibold text-gray-300">Cantidad</th>
-                            <th className="px-4 py-2 text-right text-sm font-semibold text-gray-300">Precio Unit.</th>
+                            <th className="px-4 py-2 text-right text-sm font-semibold text-gray-300">Precio Unit.{compra.precios_con_iva ? ' c/IVA' : ''}</th>
                             <th className="px-4 py-2 text-right text-sm font-semibold text-gray-300">Subtotal</th>
                         </tr>
                     </thead>
@@ -176,6 +188,9 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                                     </td>
                                     <td className="px-4 py-2 text-sm text-gray-300 text-right">
                                         {cantidad} {producto?.unidad_compra_descripcion || ''}
+                                        {!!det.cantidad_devuelta && (
+                                            <span className="block text-xs text-amber-300">devuelto {det.cantidad_devuelta}</span>
+                                        )}
                                     </td>
                                     <td className="px-4 py-2 text-sm text-gray-300 text-right font-mono">
                                         ${precio.toLocaleString('es-CL')}
@@ -209,9 +224,12 @@ export default function DetalleCompraPage({ params }: { params: { id: string } }
                                 <div className="text-white font-medium break-words">
                                     {producto?.nombre || det.producto_nombre || `Producto #${det.producto_id}`}
                                 </div>
-                                <div className="text-sm text-gray-300">Cantidad: {cantidad} {producto?.unidad_compra_descripcion || ''}</div>
+                                <div className="text-sm text-gray-300">
+                                    Cantidad: {cantidad} {producto?.unidad_compra_descripcion || ''}
+                                    {!!det.cantidad_devuelta && <span className="text-amber-300"> · devuelto {det.cantidad_devuelta}</span>}
+                                </div>
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-400">Precio unit.: <span className="font-mono text-gray-300">${precio.toLocaleString('es-CL')}</span></span>
+                                    <span className="text-gray-400">Precio unit.{compra.precios_con_iva ? ' c/IVA' : ''}: <span className="font-mono text-gray-300">${precio.toLocaleString('es-CL')}</span></span>
                                     <span className="text-white font-mono">${subtotal.toLocaleString('es-CL')}</span>
                                 </div>
                             </li>

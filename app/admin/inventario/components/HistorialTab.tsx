@@ -67,7 +67,10 @@ export function HistorialTab({ onVerConteo, localPropio = null, filtroCompartido
       'AJUSTE': { label: 'Ajuste', color: 'bg-yellow-500' },
       'MERMA': { label: 'Merma', color: 'bg-orange-500' },
       'AJUSTE_CONTEO': { label: 'Ajuste por conteo', color: 'bg-teal-600' },
-      'ENTRADA_INICIAL': { label: 'Entrada Inicial', color: 'bg-green-500' }
+      'ENTRADA_INICIAL': { label: 'Entrada Inicial', color: 'bg-green-500' },
+      'COMPRA': { label: 'Compra', color: 'bg-emerald-600' },
+      'DEVOLUCION_PROVEEDOR': { label: 'Devolución a proveedor', color: 'bg-red-600' },
+      'ANULACION_DEVOLUCION_PROVEEDOR': { label: 'Anulación de devolución', color: 'bg-slate-500' }
     };
     return tipos[tipo] || { label: tipo, color: 'bg-gray-500' };
   };
@@ -130,6 +133,8 @@ export function HistorialTab({ onVerConteo, localPropio = null, filtroCompartido
           <option value="AJUSTE">Ajuste</option>
           <option value="MERMA">Merma</option>
           <option value="AJUSTE_CONTEO">Ajuste por conteo</option>
+          <option value="COMPRA">Compra</option>
+          <option value="DEVOLUCION_PROVEEDOR">Devolución a proveedor</option>
         </select>
         {(busqueda || (!localPropio && filtroLocal) || filtroTipo) && (
           <button

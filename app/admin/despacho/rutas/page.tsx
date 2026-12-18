@@ -756,7 +756,13 @@ export default function HojasRutaPage() {
                               {!esSolicitud && p.local_nombre && (
                                 <span className="text-xs bg-slate-700 text-slate-300 border border-slate-600 px-1.5 py-0.5 rounded-full">📦 {p.local_nombre}</span>
                               )}
-                              {!esSolicitud && !p.es_pagado && (
+                              {p.es_preventa && (
+                                <span className="text-xs bg-violet-900/50 text-violet-200 border border-violet-700 px-1.5 py-0.5 rounded-full">Pre-venta</span>
+                              )}
+                              {p.es_preventa && (p.por_cobrar ?? 0) > 0 && !p.a_credito && (
+                                <span className="text-xs bg-amber-900/50 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded-full">💰 Cobrar ${Math.round(p.por_cobrar ?? 0).toLocaleString('es-CL')}</span>
+                              )}
+                              {!esSolicitud && !p.es_preventa && !p.es_pagado && (
                                 <span className="text-xs bg-amber-900/50 text-amber-400 border border-amber-700 px-1.5 py-0.5 rounded-full">⚠️ No pagado</span>
                               )}
                             </div>

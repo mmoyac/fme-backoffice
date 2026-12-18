@@ -1,7 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useCashDrawer } from '@/lib/hooks/useCashDrawer';
+
+// En Android, window.print() abre el servicio de impresión del sistema.
+// Lanzarlo sin un toque del usuario deja la vista previa colgada o tapa el
+// modal, así que ahí solo se imprime al tocar "Imprimir".
+const esAndroid = () =>
+  typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 interface ItemBoleta {
   sku: string;
@@ -44,10 +51,17 @@ interface BoletaTermicaProps {
 
 export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps) {
   const { openDrawer } = useCashDrawer()
+  const [montado, setMontado] = useState(false);
+  const [android, setAndroid] = useState(false);
 
   useEffect(() => {
-    if (visible) {
-      // Auto-imprimir después de un breve delay y abrir gaveta
+    setMontado(true);
+    setAndroid(esAndroid());
+  }, []);
+
+  useEffect(() => {
+    if (visible && !esAndroid()) {
+      // Auto-imprimir después de un breve delay y abrir gaveta (solo escritorio)
       const timer = setTimeout(async () => {
         await openDrawer()
         window.print();
@@ -57,11 +71,17 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
   }, [visible]);
 
   const handlePrint = async () => {
+    if (esAndroid()) {
+      // Imprimir dentro del mismo toque, sin await previo; la gaveta va después
+      window.print();
+      void openDrawer();
+      return;
+    }
     await openDrawer()
     window.print();
   };
 
-  if (!visible) return null;
+  if (!visible || !montado) return null;
 
   const formatearFecha = (fecha: string) => {
     return new Date(fecha).toLocaleString('es-CL', {
@@ -81,11 +101,19 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
     return texto.length > maxLength ? texto.substring(0, maxLength - 3) + '...' : texto;
   };
 
-  return (
-    <>
+  // Se renderiza en un portal directo bajo <body> para poder sacar del flujo
+  // (display: none) todo el resto de la app al imprimir. Así la vista previa
+  // tiene solo la boleta y no decenas de páginas en blanco (lento en tablets).
+  return createPortal(
+    <div className="boleta-print-root">
       {/* Estilos para impresión térmica */}
       <style jsx global>{`
         @media print {
+          body > *:not(.boleta-print-root),
+          .boleta-print-root .no-print {
+            display: none !important;
+          }
+
           /* Ocultar todo por defecto */
           * {
             visibility: hidden;
@@ -162,8 +190,8 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
       `}</style>
 
       {/* Overlay para pantalla */}
-      <div className="no-print fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="tema-fijo bg-white rounded-2xl shadow-2xl max-w-md w-full transform transition-all">
+      <div className="no-print fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div className="tema-fijo bg-white rounded-2xl shadow-2xl max-w-md w-full transform transition-all my-auto max-h-full overflow-y-auto">
           {/* Header del modal */}
           <div className="bg-gradient-to-r from-green-500 to-emerald-600 text-white p-6 rounded-t-2xl text-center">
             <div className="text-4xl mb-2">🎉</div>
@@ -208,7 +236,9 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
               </div>
               
               <p className="text-sm text-gray-500 mt-4 bg-blue-50 p-3 rounded-lg border border-blue-200">
-                🖨️ La boleta se enviará automáticamente a la impresora térmica
+                {android
+                  ? '🖨️ Toca "Imprimir" para enviar la boleta. Si no ves tu impresora en la pantalla de Android, vuelve con la flecha atrás y toca "Continuar".'
+                  : '🖨️ La boleta se enviará automáticamente a la impresora térmica'}
               </p>
             </div>
             
@@ -350,6 +380,7 @@ export function BoletaTermica({ datos, onImprimir, visible }: BoletaTermicaProps
         {/* Espaciado final para corte */}
         <div style={{ height: '10mm' }}></div>
       </div>
-    </>
+    </div>,
+    document.body
   );
 }
